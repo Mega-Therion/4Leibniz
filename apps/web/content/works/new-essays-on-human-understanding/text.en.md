@@ -2216,6 +2216,8 @@ OF COLLECTIVE IDEAS OF SUBSTANCES
 
 Th. [You are right in saying that this aggregate {ens 2^er aggregationem, to use the language of the school), makes one single idea, although, properly speaking, this mass of sub- stances does not form in truth one substance. This is a result to which the soul by its percej)tion and its thought gives its last achievement of unity. You may, however, say in a sense that it is something substantial, i.e. comprising substances.]
 
+## §II.25 — Of Relation
+
 CHAl'TER XXV
 
 OF EELATION
@@ -2230,11 +2232,7 @@ Th. [Relations and orders have something of the essence of reason, although they
 
 day I consider as a father, ceases to be such to-morrow without any change being made in himself, by the sole fact of his son's death.
 
-Th. [That statement may very well be made in view of things which are perceived ; although in metaphysical strict- ness it is true that there is no entirely exterior denomination {denominatio 2)ure extrinseca) because of the real conne
-
-## §II.25 — Of Relation
-
-ction of all things.]
+Th. [That statement may very well be made in view of things which are perceived ; although in metaphysical strict- ness it is true that there is no entirely exterior denomination {denominatio 2)ure extrinseca) because of the real connection of all things.]
 
 § 6. Ph. [I think that relation is only between two things.]
 
