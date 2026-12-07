@@ -47,8 +47,8 @@ The Newton Project transcriptions identify their source as Samuel Clarke (ed.), 
 2. [Clarke, Second Reply — page 37 (THEM00229)](https://newtonproject.ox.ac.uk/view/texts/normalized/THEM00229)
 3. [Clarke, Third Reply — page 73 (THEM00231)](https://www.newtonproject.ox.ac.uk/view/texts/normalized/THEM00231)
 4. [Clarke, Fourth Reply — page 121 (THEM00233)](https://www.newtonproject.ox.ac.uk/view/texts/diplomatic/THEM00233)
-5. [Clarke, Fifth Reply — page 281 (THEM00235)](https://www.newtonproject.ac.uk/view/texts/normalized/THEM00235)
-6. [Appendix — page 375 (THEM00236)](https://www.newtonproject.ac.uk/view/texts/normalized/THEM00236)
+5. [Clarke, Fifth Reply — page 281 (THEM00235)](https://www.newtonproject.ox.ac.uk/view/texts/normalized/THEM00235)
+6. [Appendix — page 375 (THEM00236)](https://www.newtonproject.ox.ac.uk/view/texts/normalized/THEM00236)
 
 The electronic transcription is useful for page mapping and restoration. For a final diplomatic collation, the original 1717 print remains the controlling witness.
 
