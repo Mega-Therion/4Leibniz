@@ -360,7 +360,7 @@ impl Groth16Verifier for SnarkJsVerifier {
             // and never exits, so polling try_wait without draining
             // reports a false timeout for a run that would have
             // finished; the drainer threads keep the pipes moving.
-            let mut out_pipe = child.stdout.take();
+            let out_pipe = child.stdout.take();
             let out_thread = std::thread::spawn(move || {
                 let mut buf = Vec::new();
                 if let Some(mut pipe) = out_pipe {
@@ -368,7 +368,7 @@ impl Groth16Verifier for SnarkJsVerifier {
                 }
                 buf
             });
-            let mut err_pipe = child.stderr.take();
+            let err_pipe = child.stderr.take();
             let err_thread = std::thread::spawn(move || {
                 let mut buf = Vec::new();
                 if let Some(mut pipe) = err_pipe {
