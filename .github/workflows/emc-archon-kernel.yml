@@ -51,7 +51,7 @@ jobs:
         run: |
           cargo metadata --locked --manifest-path archon_kernel/Cargo.toml --no-deps --format-version 1 > "$RUNNER_TEMP/archon-kernel/cargo-metadata.json"
           cargo build --locked --manifest-path archon_kernel/Cargo.toml --release --jobs 2 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/cargo-build-release.log"
-          cp target/release/deps/libarchon_kernel-*.rlib "$RUNNER_TEMP/archon-kernel/lib/"
+          cp archon_kernel/target/release/deps/libarchon_kernel-*.rlib "$RUNNER_TEMP/archon-kernel/lib/"
 
       - name: Record toolchain versions and SHA-256 receipts
         run: |
