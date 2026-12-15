@@ -1,0 +1,70 @@
+name: EMC Phase 1 — Archon Kernel Release Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "archon_kernel/**"
+      - ".github/workflows/emc-archon-kernel.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "archon_kernel/**"
+      - ".github/workflows/emc-archon-kernel.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  archon-kernel:
+    name: Archon Kernel — fmt, clippy, tests, release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Prepare artifact and log directories
+        run: mkdir -p "$RUNNER_TEMP/archon-kernel/lib" "$RUNNER_TEMP/archon-kernel/logs"
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path archon_kernel/Cargo.toml -- --check 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/fmt.log"
+
+      - name: Run Clippy with warnings denied
+        run: cargo clippy --locked --manifest-path archon_kernel/Cargo.toml --all-targets -- -D warnings 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/clippy.log"
+
+      - name: Run all Rust tests
+        run: cargo test --locked --manifest-path archon_kernel/Cargo.toml --all-targets 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/cargo-test.log"
+
+      - name: Build Archon Kernel in release mode
+        run: |
+          cargo metadata --locked --manifest-path archon_kernel/Cargo.toml --no-deps --format-version 1 > "$RUNNER_TEMP/archon-kernel/cargo-metadata.json"
+          cargo build --locked --manifest-path archon_kernel/Cargo.toml --release --jobs 2 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/cargo-build-release.log"
+          cp target/release/deps/libarchon_kernel-*.rlib "$RUNNER_TEMP/archon-kernel/lib/"
+
+      - name: Record toolchain versions and SHA-256 receipts
+        run: |
+          {
+            echo "commit=$GITHUB_SHA"
+            rustc --version
+            cargo --version
+          } > "$RUNNER_TEMP/archon-kernel/BUILD_MANIFEST.txt"
+          find "$RUNNER_TEMP/archon-kernel" -type f ! -name BUILD_MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum >> "$RUNNER_TEMP/archon-kernel/BUILD_MANIFEST.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archon-kernel-emc-phase1
+          path: ${{ runner.temp }}/archon-kernel/
+          if-no-files-found: error
+          retention-days: 14
