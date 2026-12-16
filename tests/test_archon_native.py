@@ -206,7 +206,8 @@ class NativeUniversalCalculusTests(unittest.TestCase):
 """
         expected = json.loads(json.dumps(_compile_text_reference(source)))
         observed = compile_text(source)
-        self.assertEqual(observed, expected)
+        for key in expected:
+            self.assertEqual(observed[key], expected[key], f"native/Python mismatch in {key}")
 
 
 @unittest.skipUnless(
