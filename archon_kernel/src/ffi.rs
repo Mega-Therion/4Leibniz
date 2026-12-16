@@ -310,8 +310,6 @@ pub unsafe extern "C" fn archon_multiprover_aggregate_json(
     payload.len() as isize
 }
 
-
-
 fn process_groth16_request(input: &[u8]) -> Result<Vec<u8>, String> {
     let request: Value =
         serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
@@ -449,7 +447,10 @@ mod tests {
         let response: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(response["verified"], false);
         assert_eq!(response["status"], "malformed");
-        assert!(response["reason"].as_str().unwrap().contains("proof missing"));
+        assert!(response["reason"]
+            .as_str()
+            .unwrap()
+            .contains("proof missing"));
     }
 
     #[test]
