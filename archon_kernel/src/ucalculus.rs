@@ -281,6 +281,12 @@ mod tests {
     }
 
     #[test]
+    fn translated_operators_do_not_leave_duplicate_whitespace() {
+        let claim = parse("claim A:\\n given x >= y\\n infer x >= y\\n").unwrap();
+        assert_eq!(claim.premises[0].normalized, "x ≥ y");
+    }
+
+    #[test]
     fn parser_preserves_default_status_and_accumulates_tags() {
         let claim = parse("claim A:\n  infer x = x\n  tag: one, two\n  tag: three\n").unwrap();
         assert_eq!(claim.status, "open");
