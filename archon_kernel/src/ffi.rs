@@ -4,7 +4,10 @@
 //! caller owns both buffers; no allocation crosses the FFI boundary.
 
 use crate::bft::{decide, BFTPeer, BFTVote};
-use crate::counterexample::{estimate_search_steps, find as find_counterexample, Claim as CounterexampleClaim, Premise as CounterexamplePremise};
+use crate::counterexample::{
+    estimate_search_steps, find as find_counterexample, Claim as CounterexampleClaim,
+    Premise as CounterexamplePremise,
+};
 use crate::durable_log::{LogEntry, OrderedLog};
 use crate::multiprover::{aggregate, ProofReport};
 use crate::zk_verify::{verify_groth16, SnarkJsVerifier};
