@@ -82,7 +82,12 @@ def atomic_commit(txid, shards, writes_by_shard, reachable=None):
         return _atomic_commit_reference(txid, shards, writes_by_shard, reachable)
     result = native[0](txid, shards, writes_by_shard, reachable)
     _apply_native_shards(shards, result["shards"])
-    return result["receipt"]
+    receipt = result["receipt"]
+    # Preserve the Python reference API: TxReceipt uses tuples, while JSON
+    # decoding from the native ABI naturally produces lists.
+    for field in ("participants", "prepared", "committed", "aborted"):
+        receipt[field] = tuple(receipt[field])
+    return receipt
 
 
 def _recover_in_doubt_reference(txid, shards, decision):
