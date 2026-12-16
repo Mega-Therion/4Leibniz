@@ -4,6 +4,7 @@
 //! caller owns both buffers; no allocation crosses the FFI boundary.
 
 use crate::bft::{decide, BFTPeer, BFTVote};
+use crate::multiprover::{aggregate, ProofReport};
 use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
@@ -193,6 +194,123 @@ pub unsafe extern "C" fn archon_bft_decide_json(
     payload.len() as isize
 }
 
+
+
+fn report_value(report: &ProofReport) -> Value {
+    json!({
+        "prover_id": report.prover_id,
+        "artifact_digest": report.artifact_digest,
+        "status": report.status,
+        "independent_kernel": report.independent_kernel,
+        "signature_verified": report.signature_verified,
+        "rationale": report.rationale,
+    })
+}
+
+fn process_aggregate_request(input: &[u8]) -> Result<Vec<u8>, String> {
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let object = request
+        .as_object()
+        .ok_or_else(|| "request must be a JSON object".to_string())?;
+    let report_values = object
+        .get("reports")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "field 'reports' must be an array".to_string())?;
+
+    let mut reports = Vec::with_capacity(report_values.len());
+    for (index, value) in report_values.iter().enumerate() {
+        let report = value
+            .as_object()
+            .ok_or_else(|| format!("reports[{index}] must be an object"))?;
+        reports.push(ProofReport {
+            prover_id: required_string(report, "prover_id")?,
+            artifact_digest: required_string(report, "artifact_digest")?,
+            status: required_string(report, "status")?,
+            independent_kernel: optional_bool(report, "independent_kernel", false)?,
+            signature_verified: optional_bool(report, "signature_verified", false)?,
+            rationale: match report.get("rationale") {
+                None => String::new(),
+                Some(value) => value
+                    .as_str()
+                    .ok_or_else(|| format!("reports[{index}].rationale must be a string"))?
+                    .to_owned(),
+            },
+        });
+    }
+
+    let required = match object.get("required") {
+        None => 2,
+        Some(value) => value
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .ok_or_else(|| "field 'required' must be a non-negative integer".to_string())?,
+    };
+    let require_independent = optional_bool(object, "require_independent", true)?;
+    let result = aggregate(&reports, required, require_independent);
+
+    let value = json!({
+        "artifact_digest": result.artifact_digest,
+        "accepted": result.accepted,
+        "status": result.status,
+        "report_count": result.report_count,
+        "quorum_required": result.quorum_required,
+        "matching_reports": result.matching_reports,
+        "independent_kernel_reports": result.independent_kernel_reports,
+        "signed_reports": result.signed_reports,
+        "reports": result.reports.iter().map(report_value).collect::<Vec<_>>(),
+        "dissent": result.dissent.iter().map(report_value).collect::<Vec<_>>(),
+        "receipt": result.receipt,
+        "explanation": result.explanation,
+    });
+    serde_json::to_vec(&value)
+        .map_err(|error| format!("could not serialize multi-prover result: {error}"))
+}
+
+/// Execute native multi-prover evidence aggregation using the version-1 JSON ABI.
+///
+/// # Safety
+/// `input` must reference `input_len` readable bytes and `output` must
+/// reference `output_capacity` writable bytes for the duration of this call.
+#[no_mangle]
+pub unsafe extern "C" fn archon_multiprover_aggregate_json(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+    output_capacity: usize,
+) -> isize {
+    if input.is_null() || input_len == 0 {
+        return -1;
+    }
+    if input_len > MAX_REQUEST_BYTES {
+        return -2;
+    }
+    if output.is_null() || output_capacity == 0 {
+        return -3;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointer validity and length are the caller's documented ABI contract.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        process_aggregate_request(bytes)
+    }));
+
+    let payload = match result {
+        Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
+        Ok(Ok(_)) => error_payload("multi-prover response exceeds the native ABI output bound"),
+        Ok(Err(error)) => error_payload(&error),
+        Err(_) => error_payload("panic contained at the native ABI boundary"),
+    };
+
+    if payload.len() > output_capacity {
+        return -(payload.len() as isize);
+    }
+
+    // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
+    unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
+    payload.len() as isize
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,6 +334,22 @@ mod tests {
         assert!(response["accepted"].as_bool().unwrap());
         assert_eq!(response["status"], "proven");
         assert_eq!(response["quorum_weight"], 4);
+    }
+
+    #[test]
+    fn multiprover_json_boundary_preserves_python_golden_receipt() {
+        let reports = json!([
+            {"prover_id": "a", "artifact_digest": "d", "status": "proven", "independent_kernel": true, "signature_verified": true, "rationale": ""},
+            {"prover_id": "b", "artifact_digest": "d", "status": "proven", "independent_kernel": true, "signature_verified": true, "rationale": ""},
+            {"prover_id": "c", "artifact_digest": "d", "status": "proven", "independent_kernel": false, "signature_verified": true, "rationale": ""}
+        ]);
+        let request = json!({"reports": reports});
+        let bytes = process_aggregate_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert!(response["accepted"].as_bool().unwrap());
+        assert_eq!(response["status"], "proven");
+        assert_eq!(response["independent_kernel_reports"], 2);
+        assert_eq!(response["receipt"], "3d3dcc432341bae68287f2c33e87ee261acc3a890e544a2a6e5162a7af7cb7a1");
     }
 
     #[test]
