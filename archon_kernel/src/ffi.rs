@@ -970,6 +970,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn counterexample_json_boundary_preserves_python_golden_fingerprint() {
+        let request = json!({
+            "claim": {
+                "name": "Test",
+                "premises": [{"text": "x >= y", "normalized": "x ≥ y"}],
+                "conclusion": "x > y",
+                "source": null,
+                "status": "open",
+                "tags": []
+            },
+            "max_bound": 3
+        });
+        let bytes = process_counterexample_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(response["outcome"], "refuted");
+        assert_eq!(response["model"], "integers");
+        assert_eq!(response["bound"], 0);
+        assert_eq!(response["assignment"]["x"], 0);
+        assert_eq!(response["assignment"]["y"], 0);
+        assert_eq!(
+            response["fingerprint"],
+            "87cf2473ebb40c8ce85a43321ef9100035aad16e8610628b6b60649b1f7a01e8"
+        );
+    }
+
+    #[test]
+    fn counterexample_json_boundary_rejects_work_above_native_budget() {
+        let request = json!({
+            "claim": {
+                "name": "Test",
+                "premises": [{"text": "x >= y", "normalized": "x ≥ y"}],
+                "conclusion": "x > y",
+                "source": null,
+                "status": "open",
+                "tags": []
+            },
+            "max_bound": 100
+        });
+        let error = process_counterexample_request(&serde_json::to_vec(&request).unwrap())
+            .unwrap_err();
+        assert!(error.contains("native search work limit exceeded"));
+    }
+
+    #[test]
     fn durable_log_json_boundary_preserves_python_golden_digest_and_recovery() {
         let request = json!({
             "operation": "append",
