@@ -282,10 +282,7 @@ mod tests {
 
     #[test]
     fn parser_preserves_default_status_and_accumulates_tags() {
-        let claim = parse(
-            "claim A:\n  infer x = x\n  tag: one, two\n  tag: three\n",
-        )
-        .unwrap();
+        let claim = parse("claim A:\n  infer x = x\n  tag: one, two\n  tag: three\n").unwrap();
         assert_eq!(claim.status, "open");
         assert_eq!(claim.tags, vec!["one", "two", "three"]);
         assert_eq!(claim.source, None);
@@ -294,12 +291,30 @@ mod tests {
     #[test]
     fn parser_rejects_bad_declarations_and_statuses() {
         assert!(parse("").unwrap_err().0.contains("expected"));
-        assert!(parse("claim 2bad:\n infer x\n").unwrap_err().0.contains("invalid claim name"));
-        assert!(parse("claim A:\n given   \n infer x\n").unwrap_err().0.contains("unrecognized clause"));
-        assert!(parse("claim A:\n infer x\n infer y\n").unwrap_err().0.contains("only one infer"));
-        assert!(parse("claim A:\n infer x\n status: magic\n").unwrap_err().0.contains("unknown status"));
-        assert!(parse("claim A:\n infer x\n unknown: y\n").unwrap_err().0.contains("unrecognized clause"));
-        assert!(parse("claim A:\n given x\n").unwrap_err().0.contains("missing"));
+        assert!(parse("claim 2bad:\n infer x\n")
+            .unwrap_err()
+            .0
+            .contains("invalid claim name"));
+        assert!(parse("claim A:\n given   \n infer x\n")
+            .unwrap_err()
+            .0
+            .contains("unrecognized clause"));
+        assert!(parse("claim A:\n infer x\n infer y\n")
+            .unwrap_err()
+            .0
+            .contains("only one infer"));
+        assert!(parse("claim A:\n infer x\n status: magic\n")
+            .unwrap_err()
+            .0
+            .contains("unknown status"));
+        assert!(parse("claim A:\n infer x\n unknown: y\n")
+            .unwrap_err()
+            .0
+            .contains("unrecognized clause"));
+        assert!(parse("claim A:\n given x\n")
+            .unwrap_err()
+            .0
+            .contains("missing"));
     }
 
     #[test]
