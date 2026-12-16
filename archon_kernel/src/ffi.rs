@@ -5,6 +5,7 @@
 
 use crate::bft::{decide, BFTPeer, BFTVote};
 use crate::multiprover::{aggregate, ProofReport};
+use crate::zk_verify::{verify_groth16, SnarkJsVerifier};
 use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
@@ -309,6 +310,89 @@ pub unsafe extern "C" fn archon_multiprover_aggregate_json(
     payload.len() as isize
 }
 
+
+
+fn process_groth16_request(input: &[u8]) -> Result<Vec<u8>, String> {
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let object = request
+        .as_object()
+        .ok_or_else(|| "request must be a JSON object".to_string())?;
+    let proof = object
+        .get("proof")
+        .ok_or_else(|| "field 'proof' is required".to_string())?;
+    let public_signals = object
+        .get("public_signals")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "field 'public_signals' must be an array".to_string())?;
+    let verification_key = object
+        .get("verification_key")
+        .ok_or_else(|| "field 'verification_key' is required".to_string())?;
+    let circuits_dir = required_string(object, "circuits_dir")?;
+
+    let mut backend = SnarkJsVerifier::new(circuits_dir);
+    if let Some(npx) = object.get("npx") {
+        backend.npx = npx
+            .as_str()
+            .ok_or_else(|| "field 'npx' must be a string".to_string())?
+            .to_owned();
+    }
+
+    let outcome = verify_groth16(proof, public_signals, Some(verification_key), &backend);
+    let result = json!({
+        "verified": outcome.verified,
+        "status": outcome.status.as_str(),
+        "reason": outcome.reason,
+        "output": outcome.output,
+    });
+    serde_json::to_vec(&result)
+        .map_err(|error| format!("could not serialize Groth16 result: {error}"))
+}
+
+/// Run the Rust Groth16 shape gate and snarkjs verification backend.
+///
+/// # Safety
+/// `input` must reference `input_len` readable bytes and `output` must
+/// reference `output_capacity` writable bytes for the duration of this call.
+#[no_mangle]
+pub unsafe extern "C" fn archon_groth16_verify_json(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+    output_capacity: usize,
+) -> isize {
+    if input.is_null() || input_len == 0 {
+        return -1;
+    }
+    if input_len > MAX_REQUEST_BYTES {
+        return -2;
+    }
+    if output.is_null() || output_capacity == 0 {
+        return -3;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointer validity and length are the caller's documented ABI contract.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        process_groth16_request(bytes)
+    }));
+
+    let payload = match result {
+        Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
+        Ok(Ok(_)) => error_payload("Groth16 response exceeds the native ABI output bound"),
+        Ok(Err(error)) => error_payload(&error),
+        Err(_) => error_payload("panic contained at the native ABI boundary"),
+    };
+
+    if payload.len() > output_capacity {
+        return -(payload.len() as isize);
+    }
+
+    // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
+    unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
+    payload.len() as isize
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,6 +435,21 @@ mod tests {
             response["receipt"],
             "3d3dcc432341bae68287f2c33e87ee261acc3a890e544a2a6e5162a7af7cb7a1"
         );
+    }
+
+    #[test]
+    fn groth16_json_boundary_rejects_malformed_proof_without_running_backend() {
+        let request = json!({
+            "proof": {},
+            "public_signals": [],
+            "verification_key": {},
+            "circuits_dir": ".",
+        });
+        let bytes = process_groth16_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(response["verified"], false);
+        assert_eq!(response["status"], "malformed");
+        assert!(response["reason"].as_str().unwrap().contains("proof missing"));
     }
 
     #[test]
