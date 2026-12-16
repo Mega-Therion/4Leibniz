@@ -6,6 +6,7 @@ import unittest
 
 from archon_kernel_native import native_available
 from bft import BFTPeer, BFTVote, decide
+from multiprover import ProofReport, aggregate
 
 
 @unittest.skipUnless(native_available(), "Archon Kernel cdylib is not loaded")
@@ -22,6 +23,20 @@ class NativeBFTTests(unittest.TestCase):
         self.assertEqual(result["quorum_weight"], 4)
         self.assertEqual(result["required_weight"], 3)
         self.assertEqual([item["delta"] for item in result["incentives"]], [1, 1, 1, 1])
+
+    def test_multi_prover_matches_python_golden_receipt(self):
+        reports = [
+            ProofReport("a", "d", "proven", True, True),
+            ProofReport("b", "d", "proven", True, True),
+            ProofReport("c", "d", "proven", False, True),
+        ]
+
+        result = aggregate(reports)
+
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["status"], "proven")
+        self.assertEqual(result["independent_kernel_reports"], 2)
+        self.assertEqual(result["receipt"], "3d3dcc432341bae68287f2c33e87ee261acc3a890e544a2a6e5162a7af7cb7a1")
 
     def test_equivocation_withholds_quorum_and_penalizes_only_equivocator(self):
         peers = [BFTPeer(f"n{i}") for i in range(4)]
