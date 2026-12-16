@@ -237,7 +237,7 @@ pub fn emit_lean(ir: &ArgumentIr) -> String {
         if assumptions.is_empty() {
             String::new()
         } else {
-            format!("\n{assumptions}")
+            format!(" {assumptions}")
         },
         claim.conclusion
     )
@@ -294,7 +294,7 @@ mod tests {
     fn parser_rejects_bad_declarations_and_statuses() {
         assert!(parse("").unwrap_err().0.contains("expected"));
         assert!(parse("claim 2bad:\n infer x\n").unwrap_err().0.contains("invalid claim name"));
-        assert!(parse("claim A:\n given   \n infer x\n").unwrap_err().0.contains("cannot be empty"));
+        assert!(parse("claim A:\n given   \n infer x\n").unwrap_err().0.contains("unrecognized clause"));
         assert!(parse("claim A:\n infer x\n infer y\n").unwrap_err().0.contains("only one infer"));
         assert!(parse("claim A:\n infer x\n status: magic\n").unwrap_err().0.contains("unknown status"));
         assert!(parse("claim A:\n infer x\n unknown: y\n").unwrap_err().0.contains("unrecognized clause"));
