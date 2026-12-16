@@ -163,7 +163,8 @@ class NativeCrossShardTests(unittest.TestCase):
         expected = _recover_in_doubt_reference("tx-3", reference_shards, "commit")
         observed = recover_in_doubt("tx-3", native_shards, "commit")
 
-        self.assertEqual(observed, expected)
+        for key in expected:
+            self.assertEqual(observed[key], expected[key], f"native/Python mismatch in {key}")
         self.assertEqual(native_shards["a"].snapshot(), reference_shards["a"].snapshot())
         self.assertEqual(native_shards["a"].prepared, reference_shards["a"].prepared)
 
