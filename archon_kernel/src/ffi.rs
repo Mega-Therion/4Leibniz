@@ -845,7 +845,8 @@ mod tests {
             "operation": "recover",
             "entries": response["snapshot"]["entries"]
         });
-        let recovered = process_durable_log_request(&serde_json::to_vec(&recover).unwrap()).unwrap();
+        let recovered =
+            process_durable_log_request(&serde_json::to_vec(&recover).unwrap()).unwrap();
         let recovered_value: Value = serde_json::from_slice(&recovered).unwrap();
         assert_eq!(recovered_value["snapshot"], response["snapshot"]);
     }
@@ -862,8 +863,8 @@ mod tests {
                 "entry_hash": "0000000000000000000000000000000000000000000000000000000000000000"
             }]
         });
-        let error = process_durable_log_request(&serde_json::to_vec(&request).unwrap())
-            .unwrap_err();
+        let error =
+            process_durable_log_request(&serde_json::to_vec(&request).unwrap()).unwrap_err();
         assert!(error.contains("durable-log recovery failed"));
     }
 
