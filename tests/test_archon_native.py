@@ -7,6 +7,7 @@ import unittest
 from archon_kernel_native import native_available
 from bft import BFTPeer, BFTVote, decide
 from multiprover import ProofReport, aggregate
+from zk_verify import verify_groth16
 
 
 @unittest.skipUnless(native_available(), "Archon Kernel cdylib is not loaded")
@@ -37,6 +38,13 @@ class NativeBFTTests(unittest.TestCase):
         self.assertEqual(result["status"], "proven")
         self.assertEqual(result["independent_kernel_reports"], 2)
         self.assertEqual(result["receipt"], "3d3dcc432341bae68287f2c33e87ee261acc3a890e544a2a6e5162a7af7cb7a1")
+
+    def test_groth16_native_gate_returns_malformed_before_backend_spawn(self):
+        result = verify_groth16({}, [], {})
+
+        self.assertFalse(result["verified"])
+        self.assertEqual(result["status"], "malformed")
+        self.assertIn("proof missing", result["reason"])
 
     def test_equivocation_withholds_quorum_and_penalizes_only_equivocator(self):
         peers = [BFTPeer(f"n{i}") for i in range(4)]
