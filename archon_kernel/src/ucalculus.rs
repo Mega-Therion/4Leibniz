@@ -148,7 +148,7 @@ pub fn parse(text: &str) -> Result<Claim, SyntaxError> {
                 return Err(SyntaxError("a given clause cannot be empty".into()));
             }
             premises.push(Premise {
-                normalized: body.replace(">=", " ≥ ").replace("->", " → "),
+                normalized: body.replace(">=", "≥").replace("->", "→"),
                 text: body,
             });
         } else if let Some(body) = line.strip_prefix("infer ") {
