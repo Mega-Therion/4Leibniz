@@ -96,6 +96,16 @@ def _load_library():
             except AttributeError:
                 library.archon_ucalculus_compile_json = None
             try:
+                library.archon_durable_log_json.argtypes = [
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                ]
+                library.archon_durable_log_json.restype = ctypes.c_ssize_t
+            except AttributeError:
+                library.archon_durable_log_json = None
+            try:
                 library.archon_proof_search_json.argtypes = [
                     ctypes.POINTER(ctypes.c_uint8),
                     ctypes.c_size_t,
@@ -403,4 +413,36 @@ def proof_search_native_available() -> bool:
     return (
         _LIBRARY is not None
         and getattr(_LIBRARY, "archon_proof_search_json", None) is not None
+    )
+
+
+def durable_log_native_available() -> bool:
+    """Return whether the loaded cdylib exposes the ordered hash-chain log ABI."""
+    return (
+        _LIBRARY is not None
+        and getattr(_LIBRARY, "archon_durable_log_json", None) is not None
+    )
+
+
+def durable_log_call_native(operation, entries=(), proposal_id=None, payload=None, sequence=None):
+    """Invoke the native ordered-log operation with serialized Python entries."""
+    if not durable_log_native_available():
+        raise RuntimeError("Archon Kernel native durable-log API is unavailable")
+    request = {
+        "operation": operation,
+        "entries": [
+            asdict(entry) if is_dataclass(entry) else dict(entry)
+            for entry in entries
+        ],
+    }
+    if proposal_id is not None:
+        request["proposal_id"] = proposal_id
+    if payload is not None:
+        request["payload"] = payload
+    if sequence is not None:
+        request["sequence"] = sequence
+    return _call_native_json(
+        _LIBRARY.archon_durable_log_json,
+        request,
+        "durable ordered log",
     )

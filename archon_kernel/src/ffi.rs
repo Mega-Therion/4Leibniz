@@ -4,6 +4,7 @@
 //! caller owns both buffers; no allocation crosses the FFI boundary.
 
 use crate::bft::{decide, BFTPeer, BFTVote};
+use crate::durable_log::{LogEntry, OrderedLog};
 use crate::multiprover::{aggregate, ProofReport};
 use crate::zk_verify::{verify_groth16, SnarkJsVerifier};
 use serde_json::{json, Value};
@@ -726,9 +727,146 @@ pub unsafe extern "C" fn archon_proof_search_json(
     payload.len() as isize
 }
 
+fn process_durable_log_request(input: &[u8]) -> Result<Vec<u8>, String> {
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let object = request
+        .as_object()
+        .ok_or_else(|| "request must be a JSON object".to_string())?;
+    let operation = required_string(object, "operation")?;
+
+    let entry_values = match object.get("entries") {
+        None => Vec::new(),
+        Some(value) => value
+            .as_array()
+            .cloned()
+            .ok_or_else(|| "field 'entries' must be an array".to_string())?,
+    };
+    let entries: Vec<LogEntry> = serde_json::from_value(Value::Array(entry_values))
+        .map_err(|error| format!("invalid durable-log entries: {error}"))?;
+    let mut log = OrderedLog::new();
+    log.recover(entries)
+        .map_err(|error| format!("durable-log recovery failed: {error}"))?;
+
+    let response = match operation.as_str() {
+        "snapshot" | "recover" => json!({
+            "snapshot": log.snapshot(),
+        }),
+        "append" => {
+            let proposal_id = required_string(object, "proposal_id")?;
+            let payload = object
+                .get("payload")
+                .cloned()
+                .ok_or_else(|| "field 'payload' is required".to_string())?;
+            let sequence = match object.get("sequence") {
+                None | Some(Value::Null) => None,
+                Some(value) => Some(value.as_u64().ok_or_else(|| {
+                    "field 'sequence' must be a non-negative integer".to_string()
+                })?),
+            };
+            let entry = log
+                .append(proposal_id, payload, sequence)
+                .map_err(|error| error.to_string())?;
+            json!({
+                "entry": entry,
+                "snapshot": log.snapshot(),
+            })
+        }
+        _ => return Err(format!("unsupported durable-log operation: {operation}")),
+    };
+    serde_json::to_vec(&response)
+        .map_err(|error| format!("could not serialize durable-log response: {error}"))
+}
+
+/// Native ordered hash-chain log. Persistence and replication remain host responsibilities.
+///
+/// # Safety
+/// The input and output pointers must be valid for their declared lengths.
+#[no_mangle]
+pub unsafe extern "C" fn archon_durable_log_json(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+    output_capacity: usize,
+) -> isize {
+    if input.is_null() || input_len == 0 {
+        return -1;
+    }
+    if input_len > MAX_REQUEST_BYTES {
+        return -2;
+    }
+    if output.is_null() || output_capacity == 0 {
+        return -3;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointer validity and length are the caller's documented ABI contract.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        process_durable_log_request(bytes)
+    }));
+    let payload = match result {
+        Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
+        Ok(Ok(_)) => error_payload("durable-log response exceeds the native ABI output bound"),
+        Ok(Err(error)) => error_payload(&error),
+        Err(_) => error_payload("panic contained at the native ABI boundary"),
+    };
+    if payload.len() > output_capacity {
+        return -(payload.len() as isize);
+    }
+    // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
+    unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
+    payload.len() as isize
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn durable_log_json_boundary_preserves_python_golden_digest_and_recovery() {
+        let request = json!({
+            "operation": "append",
+            "entries": [],
+            "proposal_id": "tx-1",
+            "payload": {
+                "writes": {"balance": 10, "memo": "café"},
+                "phase": "commit"
+            }
+        });
+        let bytes = process_durable_log_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            response["entry"]["entry_hash"],
+            "cde6ecb30822b8ee27de293f89c2ff3ab7d888bf9610f52635baaba207afea36"
+        );
+        assert_eq!(response["snapshot"]["last_sequence"], 1);
+
+        let recover = json!({
+            "operation": "recover",
+            "entries": response["snapshot"]["entries"]
+        });
+        let recovered =
+            process_durable_log_request(&serde_json::to_vec(&recover).unwrap()).unwrap();
+        let recovered_value: Value = serde_json::from_slice(&recovered).unwrap();
+        assert_eq!(recovered_value["snapshot"], response["snapshot"]);
+    }
+
+    #[test]
+    fn durable_log_json_boundary_rejects_tampered_recovery() {
+        let request = json!({
+            "operation": "recover",
+            "entries": [{
+                "sequence": 1,
+                "proposal_id": "tx-1",
+                "payload": {"value": "tampered"},
+                "previous_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "entry_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+            }]
+        });
+        let error =
+            process_durable_log_request(&serde_json::to_vec(&request).unwrap()).unwrap_err();
+        assert!(error.contains("durable-log recovery failed"));
+    }
 
     #[test]
     fn bft_json_boundary_preserves_python_golden_vector() {
