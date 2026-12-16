@@ -4,6 +4,10 @@
 //! caller owns both buffers; no allocation crosses the FFI boundary.
 
 use crate::bft::{decide, BFTPeer, BFTVote};
+use crate::counterexample::{
+    estimate_search_steps, find as find_counterexample, Claim as CounterexampleClaim,
+    Premise as CounterexamplePremise,
+};
 use crate::durable_log::{LogEntry, OrderedLog};
 use crate::multiprover::{aggregate, ProofReport};
 use crate::zk_verify::{verify_groth16, SnarkJsVerifier};
@@ -818,9 +822,198 @@ pub unsafe extern "C" fn archon_durable_log_json(
     payload.len() as isize
 }
 
+const MAX_COUNTEREXAMPLE_SEARCH_STEPS: u64 = 1_000_000;
+
+fn process_counterexample_request(input: &[u8]) -> Result<Vec<u8>, String> {
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let object = request
+        .as_object()
+        .ok_or_else(|| "request must be a JSON object".to_string())?;
+    let claim_value = object
+        .get("claim")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "field 'claim' must be a JSON object".to_string())?;
+
+    let name = required_string(claim_value, "name")?;
+    let conclusion = required_string(claim_value, "conclusion")?;
+    let premise_values = claim_value
+        .get("premises")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "field 'claim.premises' must be an array".to_string())?;
+    if premise_values.len() > 128 {
+        return Err("counterexample claim has too many premises".to_string());
+    }
+    let mut premises = Vec::with_capacity(premise_values.len());
+    for (index, value) in premise_values.iter().enumerate() {
+        let premise = value
+            .as_object()
+            .ok_or_else(|| format!("claim.premises[{index}] must be an object"))?;
+        let text = required_string(premise, "text")?;
+        let normalized = premise
+            .get("normalized")
+            .and_then(Value::as_str)
+            .unwrap_or(&text)
+            .to_string();
+        premises.push(CounterexamplePremise { text, normalized });
+    }
+
+    let source = match claim_value.get("source") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(
+            value
+                .as_str()
+                .ok_or_else(|| "field 'claim.source' must be a string or null".to_string())?
+                .to_string(),
+        ),
+    };
+    let status = match claim_value.get("status") {
+        None => "open".to_string(),
+        Some(value) => value
+            .as_str()
+            .ok_or_else(|| "field 'claim.status' must be a string".to_string())?
+            .to_string(),
+    };
+    let tags = match claim_value.get("tags") {
+        None => Vec::new(),
+        Some(value) => value
+            .as_array()
+            .ok_or_else(|| "field 'claim.tags' must be an array".to_string())?
+            .iter()
+            .enumerate()
+            .map(|(index, tag)| {
+                tag.as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| format!("claim.tags[{index}] must be a string"))
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+    };
+
+    let max_bound = match object.get("max_bound") {
+        None => 3_i64,
+        Some(value) => value
+            .as_i64()
+            .ok_or_else(|| "field 'max_bound' must be an integer".to_string())?,
+    };
+    let claim = CounterexampleClaim {
+        name,
+        premises,
+        conclusion,
+        source,
+        status,
+        tags,
+    };
+    let estimated_steps = estimate_search_steps(&claim, max_bound)
+        .ok_or_else(|| "counterexample search workload overflow".to_string())?;
+    if estimated_steps > MAX_COUNTEREXAMPLE_SEARCH_STEPS {
+        return Err(format!(
+            "native search work limit exceeded: {estimated_steps} assignments"
+        ));
+    }
+
+    let result = find_counterexample(&claim, max_bound);
+    let response = json!({
+        "outcome": result.outcome,
+        "model": result.model,
+        "bound": result.bound,
+        "assignment": result.assignment,
+        "satisfied_premises": result.satisfied_premises,
+        "violated_conclusion": result.violated_conclusion,
+        "fingerprint": result.fingerprint,
+        "explanation": result.explanation,
+    });
+    serde_json::to_vec(&response)
+        .map_err(|error| format!("could not serialize counterexample result: {error}"))
+}
+
+/// Run bounded integer counterexample search. A no-witness result is inconclusive,
+/// never a proof. Native search is capped at one million assignments per request.
+///
+/// # Safety
+/// Input and output pointers must be valid for their declared lengths.
+#[no_mangle]
+pub unsafe extern "C" fn archon_counterexample_find_json(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+    output_capacity: usize,
+) -> isize {
+    if input.is_null() || input_len == 0 {
+        return -1;
+    }
+    if input_len > MAX_REQUEST_BYTES {
+        return -2;
+    }
+    if output.is_null() || output_capacity == 0 {
+        return -3;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointer validity and length are the caller's documented ABI contract.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        process_counterexample_request(bytes)
+    }));
+    let payload = match result {
+        Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
+        Ok(Ok(_)) => error_payload("counterexample response exceeds the native ABI output bound"),
+        Ok(Err(error)) => error_payload(&error),
+        Err(_) => error_payload("panic contained at the native ABI boundary"),
+    };
+    if payload.len() > output_capacity {
+        return -(payload.len() as isize);
+    }
+    // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
+    unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
+    payload.len() as isize
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counterexample_json_boundary_preserves_python_golden_fingerprint() {
+        let request = json!({
+            "claim": {
+                "name": "Test",
+                "premises": [{"text": "x >= y", "normalized": "x ≥ y"}],
+                "conclusion": "x > y",
+                "source": null,
+                "status": "open",
+                "tags": []
+            },
+            "max_bound": 3
+        });
+        let bytes = process_counterexample_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(response["outcome"], "refuted");
+        assert_eq!(response["model"], "integers");
+        assert_eq!(response["bound"], 0);
+        assert_eq!(response["assignment"]["x"], 0);
+        assert_eq!(response["assignment"]["y"], 0);
+        assert_eq!(
+            response["fingerprint"],
+            "87cf2473ebb40c8ce85a43321ef9100035aad16e8610628b6b60649b1f7a01e8"
+        );
+    }
+
+    #[test]
+    fn counterexample_json_boundary_rejects_work_above_native_budget() {
+        let request = json!({
+            "claim": {
+                "name": "Test",
+                "premises": [{"text": "x >= y", "normalized": "x ≥ y"}],
+                "conclusion": "x > y",
+                "source": null,
+                "status": "open",
+                "tags": []
+            },
+            "max_bound": 100
+        });
+        let error =
+            process_counterexample_request(&serde_json::to_vec(&request).unwrap()).unwrap_err();
+        assert!(error.contains("native search work limit exceeded"));
+    }
 
     #[test]
     fn durable_log_json_boundary_preserves_python_golden_digest_and_recovery() {

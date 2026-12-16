@@ -96,6 +96,16 @@ def _load_library():
             except AttributeError:
                 library.archon_ucalculus_compile_json = None
             try:
+                library.archon_counterexample_find_json.argtypes = [
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                ]
+                library.archon_counterexample_find_json.restype = ctypes.c_ssize_t
+            except AttributeError:
+                library.archon_counterexample_find_json = None
+            try:
                 library.archon_durable_log_json.argtypes = [
                     ctypes.POINTER(ctypes.c_uint8),
                     ctypes.c_size_t,
@@ -445,4 +455,27 @@ def durable_log_call_native(operation, entries=(), proposal_id=None, payload=Non
         _LIBRARY.archon_durable_log_json,
         request,
         "durable ordered log",
+    )
+
+
+def counterexample_native_available() -> bool:
+    """Return whether the loaded cdylib exposes bounded native counterexample search."""
+    return (
+        _LIBRARY is not None
+        and getattr(_LIBRARY, "archon_counterexample_find_json", None) is not None
+    )
+
+
+def find_counterexample_native(claim, max_bound=3):
+    """Run bounded integer counterexample search through the native C ABI."""
+    if not counterexample_native_available():
+        raise RuntimeError("Archon Kernel native counterexample API is unavailable")
+    claim_value = _mapping(
+        claim,
+        ("name", "premises", "conclusion", "source", "status", "tags"),
+    )
+    return _call_native_json(
+        _LIBRARY.archon_counterexample_find_json,
+        {"claim": claim_value, "max_bound": max_bound},
+        "counterexample search",
     )
