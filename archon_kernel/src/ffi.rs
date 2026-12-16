@@ -666,6 +666,81 @@ pub unsafe extern "C" fn archon_ucalculus_compile_json(
     payload.len() as isize
 }
 
+
+fn process_proof_search_request(input: &[u8]) -> Result<Vec<u8>, String> {
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let object = request
+        .as_object()
+        .ok_or_else(|| "request must be a JSON object".to_string())?;
+    let claim_value = object
+        .get("claim")
+        .cloned()
+        .ok_or_else(|| "field 'claim' is required".to_string())?;
+    let claim: crate::ucalculus::Claim = serde_json::from_value(claim_value)
+        .map_err(|error| format!("invalid claim: {error}"))?;
+    let result = crate::proof_engine::search(&claim);
+    serde_json::to_vec(&result)
+        .map_err(|error| format!("could not serialize proof-search result: {error}"))
+}
+
+/// Run the bounded native relational proof-search engine through the JSON ABI.
+/// This returns only direct-premise or transitivity evidence; it is not Lean proof.
+#[no_mangle]
+pub unsafe extern "C" fn archon_proof_search_json(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+    output_capacity: usize,
+) -> isize {
+    if input.is_null() || input_len == 0 {
+        return -1;
+    }
+    if input_len > MAX_REQUEST_BYTES {
+        return -2;
+    }
+    if output.is_null() || output_capacity == 0 {
+        return -3;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointer validity and length are the caller's documented ABI contract.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        process_proof_search_request(bytes)
+    }));
+    let payload = match result {
+        Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
+        Ok(Ok(_)) => error_payload("proof-search response exceeds the native ABI output bound"),
+        Ok(Err(error)) => error_payload(&error),
+        Err(_) => error_payload("panic contained at the native ABI boundary"),
+    };
+    if payload.len() > output_capacity {
+        return -(payload.len() as isize);
+    }
+    // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
+    unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
+    payload.len() as isize
+}
+
+    #[test]
+    fn proof_search_json_boundary_returns_direct_proof_step() {
+        let request = json!({
+            "claim": {
+                "name": "A",
+                "premises": [{"text": "x >= y", "normalized": "x ≥ y"}],
+                "conclusion": "x >= y",
+                "source": null,
+                "status": "open",
+                "tags": []
+            }
+        });
+        let bytes = process_proof_search_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(response["outcome"], "proved");
+        assert_eq!(response["steps"][0]["rule"], "direct");
+        assert_eq!(response["steps"][0]["from_premises"], json!(["x >= y"]));
+    }
+
 #[cfg(test)]
 mod tests {
     use super::*;
