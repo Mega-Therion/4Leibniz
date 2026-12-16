@@ -459,3 +459,102 @@ mod tests {
         assert!(error.contains("peers"));
     }
 }
+
+
+fn process_cross_shard_atomic_request(input: &[u8]) -> Result<Vec<u8>, String> {
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let result = crate::cross_shard::atomic_commit_json(&request)?;
+    serde_json::to_vec(&result)
+        .map_err(|error| format!("could not serialize cross-shard result: {error}"))
+}
+
+/// Run the native Phase 10 two-phase cross-shard coordinator.
+///
+/// # Safety
+/// input must reference input_len readable bytes and output must reference
+/// output_capacity writable bytes for the duration of this call.
+#[no_mangle]
+pub unsafe extern "C" fn archon_cross_shard_atomic_commit_json(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+    output_capacity: usize,
+) -> isize {
+    if input.is_null() || input_len == 0 {
+        return -1;
+    }
+    if input_len > MAX_REQUEST_BYTES {
+        return -2;
+    }
+    if output.is_null() || output_capacity == 0 {
+        return -3;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointer validity and length are the caller's documented ABI contract.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        process_cross_shard_atomic_request(bytes)
+    }));
+    let payload = match result {
+        Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
+        Ok(Ok(_)) => error_payload("cross-shard response exceeds the native ABI output bound"),
+        Ok(Err(error)) => error_payload(&error),
+        Err(_) => error_payload("panic contained at the native ABI boundary"),
+    };
+    if payload.len() > output_capacity {
+        return -(payload.len() as isize);
+    }
+    // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
+    unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
+    payload.len() as isize
+}
+
+fn process_cross_shard_recovery_request(input: &[u8]) -> Result<Vec<u8>, String> {
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let result = crate::cross_shard::recover_in_doubt_json(&request)?;
+    serde_json::to_vec(&result)
+        .map_err(|error| format!("could not serialize cross-shard recovery result: {error}"))
+}
+
+/// Resolve prepared shard transactions using a coordinator commit/abort decision.
+///
+/// # Safety
+/// input must reference input_len readable bytes and output must reference
+/// output_capacity writable bytes for the duration of this call.
+#[no_mangle]
+pub unsafe extern "C" fn archon_cross_shard_recover_json(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+    output_capacity: usize,
+) -> isize {
+    if input.is_null() || input_len == 0 {
+        return -1;
+    }
+    if input_len > MAX_REQUEST_BYTES {
+        return -2;
+    }
+    if output.is_null() || output_capacity == 0 {
+        return -3;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointer validity and length are the caller's documented ABI contract.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        process_cross_shard_recovery_request(bytes)
+    }));
+    let payload = match result {
+        Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
+        Ok(Ok(_)) => error_payload("cross-shard recovery response exceeds the native ABI output bound"),
+        Ok(Err(error)) => error_payload(&error),
+        Err(_) => error_payload("panic contained at the native ABI boundary"),
+    };
+    if payload.len() > output_capacity {
+        return -(payload.len() as isize);
+    }
+    // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
+    unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
+    payload.len() as isize
+}
