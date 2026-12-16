@@ -6,6 +6,9 @@ on:
     paths:
       - "archon_kernel/**"
       - "bft.py"
+      - "consensus.py"
+      - "ucalculus.py"
+      - "proof_engine.py"
       - "archon_kernel_native.py"
       - "tests/test_archon_native.py"
       - ".github/workflows/emc-archon-kernel.yml"
