@@ -809,7 +809,7 @@ mod tests {
     #[test]
     fn ucalculus_json_boundary_returns_ir_and_unverified_lean() {
         let request = json!({
-            "text": "claim Stability:\\n  given drive u >= dissipation gamma\\n  infer drive u >= dissipation gamma\\n"
+            "text": "claim Stability:\n  given drive u >= dissipation gamma\n  infer drive u >= dissipation gamma\n"
         });
         let bytes = process_ucalculus_request(&serde_json::to_vec(&request).unwrap()).unwrap();
         let response: Value = serde_json::from_slice(&bytes).unwrap();
