@@ -42,6 +42,13 @@ def _load_library():
                 ctypes.c_size_t,
             ]
             library.archon_bft_decide_json.restype = ctypes.c_ssize_t
+            library.archon_multiprover_aggregate_json.argtypes = [
+                ctypes.POINTER(ctypes.c_uint8),
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_uint8),
+                ctypes.c_size_t,
+            ]
+            library.archon_multiprover_aggregate_json.restype = ctypes.c_ssize_t
             if library.archon_kernel_abi_version() != 1:
                 continue
             return library
@@ -94,4 +101,40 @@ def decide_bft_native(peers, votes, fault_tolerance=1, threshold=2 / 3):
     result = json.loads(bytes(output_buffer[:result_len]).decode("utf-8"))
     if "error" in result:
         raise ValueError(f"Archon Kernel BFT request failed: {result['error']}")
+    return result
+
+
+def aggregate_proof_reports_native(reports, required=2, require_independent=True):
+    """Call the Rust multi-prover aggregator and return its reference result dict."""
+    if _LIBRARY is None:
+        raise RuntimeError("Archon Kernel native shared library is unavailable")
+
+    report_fields = (
+        "prover_id",
+        "artifact_digest",
+        "status",
+        "independent_kernel",
+        "signature_verified",
+        "rationale",
+    )
+    request = {
+        "reports": [_mapping(report, report_fields) for report in reports],
+        "required": required,
+        "require_independent": require_independent,
+    }
+    encoded = json.dumps(request, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    if not encoded or len(encoded) > _MAX_REQUEST_BYTES:
+        raise ValueError("multi-prover native request is empty or exceeds the 1 MiB ABI bound")
+
+    input_buffer = (ctypes.c_uint8 * len(encoded)).from_buffer_copy(encoded)
+    output_buffer = (ctypes.c_uint8 * _MAX_OUTPUT_BYTES)()
+    result_len = _LIBRARY.archon_multiprover_aggregate_json(
+        input_buffer, len(encoded), output_buffer, len(output_buffer)
+    )
+    if result_len < 0:
+        raise RuntimeError(f"Archon Kernel native ABI rejected the request (code {result_len})")
+
+    result = json.loads(bytes(output_buffer[:result_len]).decode("utf-8"))
+    if "error" in result:
+        raise ValueError(f"Archon Kernel multi-prover request failed: {result['error']}")
     return result
