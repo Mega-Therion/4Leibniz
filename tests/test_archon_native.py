@@ -1,0 +1,48 @@
+"""Native Rust BFT integration tests.
+
+Run after building archon_kernel with ARCHON_KERNEL_LIBRARY set to the cdylib.
+"""
+import unittest
+
+from archon_kernel_native import native_available
+from bft import BFTPeer, BFTVote, decide
+
+
+@unittest.skipUnless(native_available(), "Archon Kernel cdylib is not loaded")
+class NativeBFTTests(unittest.TestCase):
+    def test_honest_four_node_quorum_matches_python_golden_hash(self):
+        peers = [BFTPeer(f"n{i}") for i in range(4)]
+        votes = [BFTVote(f"n{i}", "p", "proven") for i in range(4)]
+
+        result = decide(peers, votes)
+
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["status"], "proven")
+        self.assertEqual(result["proposal_hash"], "7dd7aa715f08d4751f67f18d546835edbc34babbc5322810d329a0a2fbabe8da")
+        self.assertEqual(result["quorum_weight"], 4)
+        self.assertEqual(result["required_weight"], 3)
+        self.assertEqual([item["delta"] for item in result["incentives"]], [1, 1, 1, 1])
+
+    def test_equivocation_withholds_quorum_and_penalizes_only_equivocator(self):
+        peers = [BFTPeer(f"n{i}") for i in range(4)]
+        votes = [
+            BFTVote("n0", "p", "proven"),
+            BFTVote("n0", "p", "open"),
+            BFTVote("n1", "p", "proven"),
+            BFTVote("n2", "p", "proven"),
+            BFTVote("n3", "p", "proven"),
+        ]
+
+        result = decide(peers, votes)
+
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["equivocations"], ["n0"])
+        incentives = {item["node_id"]: item["delta"] for item in result["incentives"]}
+        self.assertEqual(incentives["n0"], -10)
+        self.assertEqual(incentives["n1"], 0)
+        self.assertEqual(incentives["n2"], 0)
+        self.assertEqual(incentives["n3"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
