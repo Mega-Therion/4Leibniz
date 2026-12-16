@@ -49,6 +49,13 @@ def _load_library():
                 ctypes.c_size_t,
             ]
             library.archon_multiprover_aggregate_json.restype = ctypes.c_ssize_t
+            library.archon_groth16_verify_json.argtypes = [
+                ctypes.POINTER(ctypes.c_uint8),
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_uint8),
+                ctypes.c_size_t,
+            ]
+            library.archon_groth16_verify_json.restype = ctypes.c_ssize_t
             if library.archon_kernel_abi_version() != 1:
                 continue
             return library
@@ -137,4 +144,34 @@ def aggregate_proof_reports_native(reports, required=2, require_independent=True
     result = json.loads(bytes(output_buffer[:result_len]).decode("utf-8"))
     if "error" in result:
         raise ValueError(f"Archon Kernel multi-prover request failed: {result['error']}")
+    return result
+
+
+def verify_groth16_native(proof, public_signals, verification_key, circuits_dir, npx="npx"):
+    """Run the Rust Groth16 gate and snarkjs backend through the native ABI."""
+    if _LIBRARY is None:
+        raise RuntimeError("Archon Kernel native shared library is unavailable")
+
+    request = {
+        "proof": proof,
+        "public_signals": public_signals,
+        "verification_key": verification_key,
+        "circuits_dir": str(circuits_dir),
+        "npx": npx,
+    }
+    encoded = json.dumps(request, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    if not encoded or len(encoded) > _MAX_REQUEST_BYTES:
+        raise ValueError("Groth16 native request is empty or exceeds the 1 MiB ABI bound")
+
+    input_buffer = (ctypes.c_uint8 * len(encoded)).from_buffer_copy(encoded)
+    output_buffer = (ctypes.c_uint8 * _MAX_OUTPUT_BYTES)()
+    result_len = _LIBRARY.archon_groth16_verify_json(
+        input_buffer, len(encoded), output_buffer, len(output_buffer)
+    )
+    if result_len < 0:
+        raise RuntimeError(f"Archon Kernel native ABI rejected the request (code {result_len})")
+
+    result = json.loads(bytes(output_buffer[:result_len]).decode("utf-8"))
+    if "error" in result:
+        raise ValueError(f"Archon Kernel Groth16 request failed: {result['error']}")
     return result
