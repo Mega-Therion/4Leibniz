@@ -7,6 +7,7 @@ import unittest
 
 from archon_kernel_native import (
     consensus_native_available,
+    counterexample_native_available,
     cross_shard_native_available,
     durable_log_native_available,
     native_available,
@@ -281,6 +282,67 @@ class NativeDurableLogTests(unittest.TestCase):
         corrupted[0]["payload"] = {"balance": 999}
         with self.assertRaisesRegex(ValueError, "corrupt log entry"):
             OrderedLog(corrupted)
+
+
+@unittest.skipUnless(
+    native_available() and counterexample_native_available(),
+    "Archon Kernel native counterexample API is not loaded",
+)
+class NativeCounterexampleTests(unittest.TestCase):
+    def test_counterexample_witness_matches_python_reference(self):
+        from counterexample import _find_reference, find
+        from ucalculus import Claim, Premise
+
+        claim = Claim(
+            name="Strictness",
+            premises=(Premise("x >= y", "x ≥ y"),),
+            conclusion="x > y",
+            source=None,
+            status="open",
+            tags=(),
+        )
+        self.assertEqual(find(claim, 3), _find_reference(claim, 3))
+        result = find(claim, 3)
+        self.assertEqual(result.outcome, "refuted")
+        self.assertEqual(result.bound, 0)
+        self.assertEqual(result.fingerprint,
+            "87cf2473ebb40c8ce85a43321ef9100035aad16e8610628b6b60649b1f7a01e8")
+
+    def test_no_witness_remains_inconclusive_and_matches_reference(self):
+        from counterexample import _find_reference, find
+        from ucalculus import Claim, Premise
+
+        claim = Claim(
+            name="Transitivity",
+            premises=(
+                Premise("x >= y", "x ≥ y"),
+                Premise("y >= z", "y ≥ z"),
+            ),
+            conclusion="x >= z",
+            source=None,
+            status="open",
+            tags=(),
+        )
+        result = find(claim, 3)
+        self.assertEqual(result, _find_reference(claim, 3))
+        self.assertEqual(result.outcome, "no-witness")
+        self.assertIn("not proved", result.explanation)
+
+    def test_native_result_handles_arbitrary_precision_literal_comparison(self):
+        from counterexample import _find_reference, find
+        from ucalculus import Claim, Premise
+
+        claim = Claim(
+            name="LargeLiteral",
+            premises=(
+                Premise("x > 9223372036854775808", "x > 9223372036854775808"),
+            ),
+            conclusion="x < 0",
+            source=None,
+            status="open",
+            tags=(),
+        )
+        self.assertEqual(find(claim, 3), _find_reference(claim, 3))
 
 if __name__ == "__main__":
     unittest.main()
