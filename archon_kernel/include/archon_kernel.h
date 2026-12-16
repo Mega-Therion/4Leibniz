@@ -67,6 +67,14 @@ intptr_t archon_bft_decide_json(
     size_t output_capacity
 );
 
+/* Native ordered hash-chain log: append, recover, or snapshot. */
+intptr_t archon_durable_log_json(
+    const uint8_t *input,
+    size_t input_len,
+    uint8_t *output,
+    size_t output_capacity
+);
+
 /* Execute native multi-prover evidence aggregation. */
 intptr_t archon_multiprover_aggregate_json(
     const uint8_t *input,
