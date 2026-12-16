@@ -8,6 +8,7 @@ import unittest
 from archon_kernel_native import (
     consensus_native_available,
     cross_shard_native_available,
+    durable_log_native_available,
     native_available,
     proof_search_native_available,
     ucalculus_native_available,
@@ -230,6 +231,56 @@ class NativeProofSearchTests(unittest.TestCase):
         )
         self.assertEqual(search(claim), _search_reference(claim))
 
+
+
+@unittest.skipUnless(
+    native_available() and durable_log_native_available(),
+    "Archon Kernel native durable-log API is not loaded",
+)
+class NativeDurableLogTests(unittest.TestCase):
+    def test_append_snapshot_and_recovery_match_python_hash_chain(self):
+        from durable_log import OrderedLog, _digest
+
+        log = OrderedLog()
+        first_payload = {
+            "writes": {"balance": 10, "memo": "café"},
+            "phase": "commit",
+        }
+        first = log.append("tx-1", first_payload)
+        self.assertEqual(
+            first.entry_hash,
+            "cde6ecb30822b8ee27de293f89c2ff3ab7d888bf9610f52635baaba207afea36",
+        )
+        self.assertEqual(
+            first.entry_hash,
+            _digest(1, "tx-1", first_payload, "0" * 64),
+        )
+
+        second_payload = {"phase": "commit", "writes": {"balance": 20}}
+        second = log.append("tx-2", second_payload)
+        self.assertEqual(
+            second.entry_hash,
+            _digest(2, "tx-2", second_payload, first.entry_hash),
+        )
+
+        snapshot = log.snapshot()
+        self.assertEqual(snapshot["last_sequence"], 2)
+        restored = OrderedLog(snapshot["entries"])
+        self.assertEqual(restored.snapshot(), snapshot)
+        self.assertEqual(restored.head.entry_hash, second.entry_hash)
+
+    def test_native_log_rejects_sequence_replay_and_tampered_recovery(self):
+        from durable_log import OrderedLog
+
+        log = OrderedLog()
+        log.append("tx-1", {"balance": 1})
+        with self.assertRaisesRegex(ValueError, "sequence gap or replay"):
+            log.append("tx-2", {"balance": 2}, sequence=3)
+
+        corrupted = log.snapshot()["entries"]
+        corrupted[0]["payload"] = {"balance": 999}
+        with self.assertRaisesRegex(ValueError, "corrupt log entry"):
+            OrderedLog(corrupted)
 
 if __name__ == "__main__":
     unittest.main()
