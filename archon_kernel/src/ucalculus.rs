@@ -282,7 +282,10 @@ mod tests {
 
     #[test]
     fn translated_operators_do_not_leave_duplicate_whitespace() {
-        let claim = parse("claim A:\\n given x >= y\\n infer x >= y\\n").unwrap();
+        let claim = parse(r#"claim A:
+ given x >= y
+ infer x >= y
+"#).unwrap();
         assert_eq!(claim.premises[0].normalized, "x ≥ y");
     }
 
