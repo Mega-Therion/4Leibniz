@@ -5,11 +5,17 @@ on:
     branches: [main]
     paths:
       - "archon_kernel/**"
+      - "bft.py"
+      - "archon_kernel_native.py"
+      - "tests/test_archon_native.py"
       - ".github/workflows/emc-archon-kernel.yml"
   pull_request:
     branches: [main]
     paths:
       - "archon_kernel/**"
+      - "bft.py"
+      - "archon_kernel_native.py"
+      - "tests/test_archon_native.py"
       - ".github/workflows/emc-archon-kernel.yml"
   workflow_dispatch: {}
 
@@ -47,33 +53,44 @@ jobs:
       - name: Run all Rust tests
         run: set -o pipefail && cargo test --locked --manifest-path archon_kernel/Cargo.toml --all-targets 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/cargo-test.log"
 
-      - name: Build Archon Kernel in release mode
+      - name: Build Archon Kernel release library artifacts
         run: |
           set -euo pipefail
           cargo metadata --locked --manifest-path archon_kernel/Cargo.toml --no-deps --format-version 1 > "$RUNNER_TEMP/archon-kernel/cargo-metadata.json"
           cargo build --locked --manifest-path archon_kernel/Cargo.toml --release --jobs 2 --message-format=json-render-diagnostics 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/cargo-build-release.log"
-          RLIB_PATH="$(python3 - "$RUNNER_TEMP/archon-kernel/logs/cargo-build-release.log" <<'PY'
+          python3 - "$RUNNER_TEMP/archon-kernel/logs/cargo-build-release.log" "$RUNNER_TEMP/archon-kernel/lib" <<'PY'
           import json
+          import shutil
           import sys
+          from pathlib import Path
 
-          log_path = sys.argv[1]
-          for line in open(log_path, encoding="utf-8"):
+          log_path, output_dir = Path(sys.argv[1]), Path(sys.argv[2])
+          output_dir.mkdir(parents=True, exist_ok=True)
+          copied = set()
+          for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
               try:
                   event = json.loads(line)
               except json.JSONDecodeError:
                   continue
-              target = event.get("target", {})
-              if event.get("reason") != "compiler-artifact" or target.get("name") != "archon_kernel":
+              if event.get("reason") != "compiler-artifact" or event.get("target", {}).get("name") != "archon_kernel":
                   continue
               for filename in event.get("filenames", []):
-                  if filename.endswith(".rlib"):
-                      print(filename)
-                      raise SystemExit(0)
-          raise SystemExit("Cargo did not report an archon_kernel .rlib artifact")
+                  artifact = Path(filename)
+                  if artifact.suffix in {".rlib", ".so", ".dylib", ".dll"} and artifact.is_file():
+                      shutil.copy2(artifact, output_dir / artifact.name)
+                      copied.add(artifact.name)
+          required = {"libarchon_kernel.rlib", "libarchon_kernel.so"}
+          missing = required - copied
+          if missing:
+              raise SystemExit(f"missing required release artifact(s): {sorted(missing)}; copied={sorted(copied)}")
+          print(f"Archived native artifacts: {', '.join(sorted(copied))}")
           PY
-          )"
-          test -s "$RLIB_PATH"
-          cp "$RLIB_PATH" "$RUNNER_TEMP/archon-kernel/lib/"
+
+      - name: Verify Python BFT calls the Rust cdylib
+        env:
+          ARCHON_KERNEL_LIBRARY: ${{ runner.temp }}/archon-kernel/lib/libarchon_kernel.so
+          PYTHONPATH: ${{ github.workspace }}
+        run: set -o pipefail && python3 tests/test_archon_native.py 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/python-native-bft.log"
 
       - name: Record toolchain versions and SHA-256 receipts
         run: |
@@ -81,6 +98,7 @@ jobs:
             echo "commit=$GITHUB_SHA"
             rustc --version
             cargo --version
+            python3 --version
           } > "$RUNNER_TEMP/archon-kernel/BUILD_MANIFEST.txt"
           find "$RUNNER_TEMP/archon-kernel" -type f ! -name BUILD_MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum >> "$RUNNER_TEMP/archon-kernel/BUILD_MANIFEST.txt"
 
