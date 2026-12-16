@@ -160,7 +160,6 @@ impl OrderedLog {
         for entry in entries {
             let expected = self.entries.len() as u64 + 1;
             if entry.sequence != expected {
-                self.entries.clear();
                 return Err(LogError::NonContiguousLog);
             }
             let expected_previous = self
@@ -176,7 +175,6 @@ impl OrderedLog {
                         &entry.previous_hash,
                     )
             {
-                self.entries.clear();
                 return Err(LogError::CorruptLogEntry);
             }
             self.entries.push(entry);
