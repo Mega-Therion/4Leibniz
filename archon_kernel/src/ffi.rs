@@ -685,7 +685,11 @@ fn process_proof_search_request(input: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 /// Run the bounded native relational proof-search engine through the JSON ABI.
-/// This returns only direct-premise or transitivity evidence; it is not Lean proof.
+/// This returns only direct-premise or transitivity evidence; it is not a Lean proof.
+///
+/// # Safety
+/// `input` must reference `input_len` readable bytes and `output` must reference
+/// `output_capacity` writable bytes for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn archon_proof_search_json(
     input: *const u8,
