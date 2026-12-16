@@ -349,7 +349,10 @@ mod tests {
         assert!(response["accepted"].as_bool().unwrap());
         assert_eq!(response["status"], "proven");
         assert_eq!(response["independent_kernel_reports"], 2);
-        assert_eq!(response["receipt"], "3d3dcc432341bae68287f2c33e87ee261acc3a890e544a2a6e5162a7af7cb7a1");
+        assert_eq!(
+            response["receipt"],
+            "3d3dcc432341bae68287f2c33e87ee261acc3a890e544a2a6e5162a7af7cb7a1"
+        );
     }
 
     #[test]
