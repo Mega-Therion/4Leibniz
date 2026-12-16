@@ -27,3 +27,5 @@ pub mod epistemic;
 pub mod jsoncanon;
 pub mod multiprover;
 pub mod zk_verify;
+
+pub mod ffi;
