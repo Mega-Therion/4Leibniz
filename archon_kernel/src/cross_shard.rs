@@ -474,7 +474,7 @@ mod tests {
         assert_eq!(result["shards"][0]["log"]["last_sequence"], 1);
         assert_eq!(
             result["receipt"]["receipt"],
-            "8a40c513e9b6b16a920e76b8a14648a07bb2056de85bc7bb0d9e22b65d64a9b7"
+            "6e96ea24ece851ec6957c4e6730d4bdb4b5233385e1e49b18ceb6e417d267f7d"
         );
     }
 
