@@ -15,6 +15,10 @@ golden tests generated from the Python modules themselves.
 | `counterexample` | `counterexample.py` (`find`, `_certify`, `Counterexample`); `ucalculus.py` (`Claim`, `Premise`); `proof_engine.py::_relation` |
 | `zk_verify` | `zk_verify.py` (`verify_groth16`, `_validate_shape`, B-04 bounds) |
 | `bft` | `bft.py` (`decide`, `BFTPeer`, `BFTVote`, `Incentive`) |
+| `consensus` | `consensus.py` (`reach_consensus`, weighted votes, dissent) |
+| `cross_shard` | `cross_shard.py` (prepare/commit/abort and snapshot recovery reference model) |
+| `durable_log` | `durable_log.py` (ordered hash-chain log and recovery checks) |
+| `ucalculus` | `ucalculus.py` (claim parser, typed IR, fingerprint, unverified Lean skeleton) |
 | `multiprover` | `multiprover.py` (`aggregate`, `ProofReport`) |
 | `jsoncanon` | CPython `json.dumps` canonicalization (`sort_keys`, both separator styles, `ensure_ascii`) used by the hashed payloads |
 
@@ -39,6 +43,25 @@ golden tests generated from the Python modules themselves.
   independence bar is the constant `2` regardless of quorum size; a
   zero exit from snarkjs without the `OK` marker yields
   `verified=false, status="verified"`.
+
+## Native C ABI
+
+The release build emits both `libarchon_kernel.rlib` and
+`libarchon_kernel.so`. The stable JSON C ABI is declared in
+`include/archon_kernel.h` and exported from `src/ffi.rs`:
+
+- `archon_bft_decide_json`
+- `archon_multiprover_aggregate_json`
+- `archon_groth16_verify_json`
+- `archon_cross_shard_atomic_commit_json`
+- `archon_cross_shard_recover_json`
+- `archon_consensus_reach_json`
+- `archon_ucalculus_compile_json`
+
+Each call accepts caller-owned UTF-8 JSON input and output buffers. No Rust
+allocation crosses the ABI boundary. Request and response sizes are bounded;
+panics are contained and returned as JSON errors. ABI version remains 1
+because these additions are backward-compatible exports.
 
 ## Tests
 
