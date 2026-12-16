@@ -61,8 +61,10 @@ fn write_python_json(value: &Value, out: &mut String) {
             out.push(']');
         }
         Value::Object(values) => {
-            let sorted: BTreeMap<&str, &Value> =
-                values.iter().map(|(key, value)| (key.as_str(), value)).collect();
+            let sorted: BTreeMap<&str, &Value> = values
+                .iter()
+                .map(|(key, value)| (key.as_str(), value))
+                .collect();
             out.push('{');
             for (index, (key, value)) in sorted.iter().enumerate() {
                 if index > 0 {
@@ -90,12 +92,7 @@ pub fn digest_value(value: &Value) -> String {
     sha256_hex(&canonical_json(value))
 }
 
-fn entry_digest(
-    sequence: u64,
-    proposal_id: &str,
-    payload: &Value,
-    previous_hash: &str,
-) -> String {
+fn entry_digest(sequence: u64, proposal_id: &str, payload: &Value, previous_hash: &str) -> String {
     let body = serde_json::json!({
         "sequence": sequence,
         "proposal_id": proposal_id,
