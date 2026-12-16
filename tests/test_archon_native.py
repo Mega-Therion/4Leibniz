@@ -190,14 +190,13 @@ class NativeUniversalCalculusTests(unittest.TestCase):
     def test_native_parser_ir_and_lean_output_match_python_reference(self):
         from ucalculus import _compile_text_reference, compile_text
 
-        source = (
-            "claim Stability:\n"
-            "  given drive u >= dissipation gamma\n"
-            "  given gamma >= continuity_floor\n"
-            "  infer u >= continuity_floor\n"
-            "  source: Harmonia Praestabilita\n"
-            "  tag: physics, logic\n"
-        )
+        source = """claim Stability:
+  given drive u >= dissipation gamma
+  given gamma >= continuity_floor
+  infer u >= continuity_floor
+  source: Harmonia Praestabilita
+  tag: physics, logic
+"""
         expected = _compile_text_reference(source)
         observed = compile_text(source)
         self.assertEqual(observed, expected)
