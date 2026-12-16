@@ -727,7 +727,6 @@ pub unsafe extern "C" fn archon_proof_search_json(
     payload.len() as isize
 }
 
-
 fn process_durable_log_request(input: &[u8]) -> Result<Vec<u8>, String> {
     let request: Value =
         serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
@@ -761,11 +760,9 @@ fn process_durable_log_request(input: &[u8]) -> Result<Vec<u8>, String> {
                 .ok_or_else(|| "field 'payload' is required".to_string())?;
             let sequence = match object.get("sequence") {
                 None | Some(Value::Null) => None,
-                Some(value) => Some(
-                    value
-                        .as_u64()
-                        .ok_or_else(|| "field 'sequence' must be a non-negative integer".to_string())?,
-                ),
+                Some(value) => Some(value.as_u64().ok_or_else(|| {
+                    "field 'sequence' must be a non-negative integer".to_string()
+                })?),
             };
             let entry = log
                 .append(proposal_id, payload, sequence)
