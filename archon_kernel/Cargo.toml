@@ -9,5 +9,6 @@ description = "Rust port of the 4Leibniz verified epistemic/consensus primitives
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
