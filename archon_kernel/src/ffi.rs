@@ -391,75 +391,6 @@ pub unsafe extern "C" fn archon_groth16_verify_json(
     payload.len() as isize
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bft_json_boundary_preserves_python_golden_vector() {
-        let mut peers = Vec::new();
-        let mut votes = Vec::new();
-        for index in 0..4 {
-            let id = format!("n{index}");
-            peers.push(json!({"node_id": id, "weight": 1, "reputation": 100, "faulty": false}));
-            votes.push(json!({"node_id": id, "proposal_hash": "p", "status": "proven", "round": 0, "nonce": ""}));
-        }
-        let request = json!({"peers": peers, "votes": votes});
-        let bytes = process_bft_request(&serde_json::to_vec(&request).unwrap()).unwrap();
-        let response: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(
-            response["proposal_hash"],
-            "7dd7aa715f08d4751f67f18d546835edbc34babbc5322810d329a0a2fbabe8da"
-        );
-        assert!(response["accepted"].as_bool().unwrap());
-        assert_eq!(response["status"], "proven");
-        assert_eq!(response["quorum_weight"], 4);
-    }
-
-    #[test]
-    fn multiprover_json_boundary_preserves_python_golden_receipt() {
-        let reports = json!([
-            {"prover_id": "a", "artifact_digest": "d", "status": "proven", "independent_kernel": true, "signature_verified": true, "rationale": ""},
-            {"prover_id": "b", "artifact_digest": "d", "status": "proven", "independent_kernel": true, "signature_verified": true, "rationale": ""},
-            {"prover_id": "c", "artifact_digest": "d", "status": "proven", "independent_kernel": false, "signature_verified": true, "rationale": ""}
-        ]);
-        let request = json!({"reports": reports});
-        let bytes = process_aggregate_request(&serde_json::to_vec(&request).unwrap()).unwrap();
-        let response: Value = serde_json::from_slice(&bytes).unwrap();
-        assert!(response["accepted"].as_bool().unwrap());
-        assert_eq!(response["status"], "proven");
-        assert_eq!(response["independent_kernel_reports"], 2);
-        assert_eq!(
-            response["receipt"],
-            "3d3dcc432341bae68287f2c33e87ee261acc3a890e544a2a6e5162a7af7cb7a1"
-        );
-    }
-
-    #[test]
-    fn groth16_json_boundary_rejects_malformed_proof_without_running_backend() {
-        let request = json!({
-            "proof": {},
-            "public_signals": [],
-            "verification_key": {},
-            "circuits_dir": ".",
-        });
-        let bytes = process_groth16_request(&serde_json::to_vec(&request).unwrap()).unwrap();
-        let response: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(response["verified"], false);
-        assert_eq!(response["status"], "malformed");
-        assert!(response["reason"]
-            .as_str()
-            .unwrap()
-            .contains("proof missing"));
-    }
-
-    #[test]
-    fn malformed_bft_request_is_rejected_as_json_error() {
-        let error = process_bft_request(br#"{"peers": "not-an-array", "votes": []}"#).unwrap_err();
-        assert!(error.contains("peers"));
-    }
-}
-
 fn process_cross_shard_atomic_request(input: &[u8]) -> Result<Vec<u8>, String> {
     let request: Value =
         serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
@@ -558,4 +489,73 @@ pub unsafe extern "C" fn archon_cross_shard_recover_json(
     // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
     unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
     payload.len() as isize
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bft_json_boundary_preserves_python_golden_vector() {
+        let mut peers = Vec::new();
+        let mut votes = Vec::new();
+        for index in 0..4 {
+            let id = format!("n{index}");
+            peers.push(json!({"node_id": id, "weight": 1, "reputation": 100, "faulty": false}));
+            votes.push(json!({"node_id": id, "proposal_hash": "p", "status": "proven", "round": 0, "nonce": ""}));
+        }
+        let request = json!({"peers": peers, "votes": votes});
+        let bytes = process_bft_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            response["proposal_hash"],
+            "7dd7aa715f08d4751f67f18d546835edbc34babbc5322810d329a0a2fbabe8da"
+        );
+        assert!(response["accepted"].as_bool().unwrap());
+        assert_eq!(response["status"], "proven");
+        assert_eq!(response["quorum_weight"], 4);
+    }
+
+    #[test]
+    fn multiprover_json_boundary_preserves_python_golden_receipt() {
+        let reports = json!([
+            {"prover_id": "a", "artifact_digest": "d", "status": "proven", "independent_kernel": true, "signature_verified": true, "rationale": ""},
+            {"prover_id": "b", "artifact_digest": "d", "status": "proven", "independent_kernel": true, "signature_verified": true, "rationale": ""},
+            {"prover_id": "c", "artifact_digest": "d", "status": "proven", "independent_kernel": false, "signature_verified": true, "rationale": ""}
+        ]);
+        let request = json!({"reports": reports});
+        let bytes = process_aggregate_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert!(response["accepted"].as_bool().unwrap());
+        assert_eq!(response["status"], "proven");
+        assert_eq!(response["independent_kernel_reports"], 2);
+        assert_eq!(
+            response["receipt"],
+            "3d3dcc432341bae68287f2c33e87ee261acc3a890e544a2a6e5162a7af7cb7a1"
+        );
+    }
+
+    #[test]
+    fn groth16_json_boundary_rejects_malformed_proof_without_running_backend() {
+        let request = json!({
+            "proof": {},
+            "public_signals": [],
+            "verification_key": {},
+            "circuits_dir": ".",
+        });
+        let bytes = process_groth16_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(response["verified"], false);
+        assert_eq!(response["status"], "malformed");
+        assert!(response["reason"]
+            .as_str()
+            .unwrap()
+            .contains("proof missing"));
+    }
+
+    #[test]
+    fn malformed_bft_request_is_rejected_as_json_error() {
+        let error = process_bft_request(br#"{"peers": "not-an-array", "votes": []}"#).unwrap_err();
+        assert!(error.contains("peers"));
+    }
 }
