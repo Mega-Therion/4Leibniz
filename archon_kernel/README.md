@@ -19,6 +19,7 @@ golden tests generated from the Python modules themselves.
 | `cross_shard` | `cross_shard.py` (prepare/commit/abort and snapshot recovery reference model) |
 | `durable_log` | `durable_log.py` (ordered hash-chain log and recovery checks) |
 | `ucalculus` | `ucalculus.py` (claim parser, typed IR, fingerprint, unverified Lean skeleton) |
+| `proof_engine` | `proof_engine.py` (bounded direct-premise and transitivity search) |
 | `multiprover` | `multiprover.py` (`aggregate`, `ProofReport`) |
 | `jsoncanon` | CPython `json.dumps` canonicalization (`sort_keys`, both separator styles, `ensure_ascii`) used by the hashed payloads |
 
@@ -57,6 +58,7 @@ The release build emits both `libarchon_kernel.rlib` and
 - `archon_cross_shard_recover_json`
 - `archon_consensus_reach_json`
 - `archon_ucalculus_compile_json`
+- `archon_proof_search_json`
 
 Each call accepts caller-owned UTF-8 JSON input and output buffers. No Rust
 allocation crosses the ABI boundary. Request and response sizes are bounded;
