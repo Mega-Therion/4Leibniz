@@ -2,6 +2,7 @@
 
 Run after building archon_kernel with ARCHON_KERNEL_LIBRARY set to the cdylib.
 """
+import json
 import unittest
 
 from archon_kernel_native import (
@@ -197,7 +198,7 @@ class NativeUniversalCalculusTests(unittest.TestCase):
   source: Harmonia Praestabilita
   tag: physics, logic
 """
-        expected = _compile_text_reference(source)
+        expected = json.loads(json.dumps(_compile_text_reference(source)))
         observed = compile_text(source)
         self.assertEqual(observed, expected)
 
