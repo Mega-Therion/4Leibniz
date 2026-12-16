@@ -11,6 +11,7 @@ on:
       - "proof_engine.py"
       - "archon_kernel_native.py"
       - "durable_log.py"
+      - "counterexample.py"
       - "tests/test_archon_native.py"
       - ".github/workflows/emc-archon-kernel.yml"
   pull_request:
@@ -107,12 +108,13 @@ jobs:
                   archon_consensus_reach_json,
                   archon_ucalculus_compile_json,
                   archon_proof_search_json,
-                  archon_durable_log_json
+                  archon_durable_log_json,
+                  archon_counterexample_find_json
               };
               return archon_kernel_abi_version() == 1 && exports[0] != 0 &&
                   exports[1] != 0 && exports[2] != 0 && exports[3] != 0 &&
                   exports[4] != 0 && exports[5] != 0 && exports[6] != 0 &&
-                  exports[7] != 0 && exports[8] != 0 ? 0 : 1;
+                  exports[7] != 0 && exports[8] != 0 && exports[9] != 0 ? 0 : 1;
           }
           C
           cc -std=c11 -Wall -Wextra -Werror -I archon_kernel/include \
