@@ -11,6 +11,22 @@ extern "C" {
 /* Incompatible C ABI changes require an ABI version increment. */
 uint32_t archon_kernel_abi_version(void);
 
+/* Execute the native Phase 10 cross-shard prepare/commit coordinator. */
+intptr_t archon_cross_shard_atomic_commit_json(
+    const uint8_t *input,
+    size_t input_len,
+    uint8_t *output,
+    size_t output_capacity
+);
+
+/* Resolve prepared Phase 10 shard transactions using a coordinator decision. */
+intptr_t archon_cross_shard_recover_json(
+    const uint8_t *input,
+    size_t input_len,
+    uint8_t *output,
+    size_t output_capacity
+);
+
 /*
  * Execute the native BFT decision engine.
  * Returns the JSON response length. Negative values indicate invalid buffers
