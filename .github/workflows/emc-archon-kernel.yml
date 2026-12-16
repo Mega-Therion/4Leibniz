@@ -86,11 +86,41 @@ jobs:
           print(f"Archived native artifacts: {', '.join(sorted(copied))}")
           PY
 
-      - name: Verify Python BFT calls the Rust cdylib
+      - name: Compile and link the complete C ABI header
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/archon-kernel/abi-smoke.c" <<'C'
+          #include "archon_kernel.h"
+          typedef intptr_t (*json_fn)(const uint8_t *, size_t, uint8_t *, size_t);
+          int main(void) {
+              json_fn volatile exports[] = {
+                  archon_bft_decide_json,
+                  archon_multiprover_aggregate_json,
+                  archon_groth16_verify_json,
+                  archon_cross_shard_atomic_commit_json,
+                  archon_cross_shard_recover_json,
+                  archon_consensus_reach_json,
+                  archon_ucalculus_compile_json,
+                  archon_proof_search_json
+              };
+              return archon_kernel_abi_version() == 1 && exports[0] != 0 &&
+                  exports[1] != 0 && exports[2] != 0 && exports[3] != 0 &&
+                  exports[4] != 0 && exports[5] != 0 && exports[6] != 0 &&
+                  exports[7] != 0 ? 0 : 1;
+          }
+          C
+          cc -std=c11 -Wall -Wextra -Werror -I archon_kernel/include \
+            "$RUNNER_TEMP/archon-kernel/abi-smoke.c" \
+            -L "$RUNNER_TEMP/archon-kernel/lib" \
+            -Wl,-rpath,"$RUNNER_TEMP/archon-kernel/lib" \
+            -larchon_kernel -o "$RUNNER_TEMP/archon-kernel/abi-smoke"
+          "$RUNNER_TEMP/archon-kernel/abi-smoke"
+
+      - name: Verify Python native integrations against reference implementations
         env:
           ARCHON_KERNEL_LIBRARY: ${{ runner.temp }}/archon-kernel/lib/libarchon_kernel.so
           PYTHONPATH: ${{ github.workspace }}
-        run: set -o pipefail && python3 tests/test_archon_native.py 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/python-native-bft.log"
+        run: set -o pipefail && python3 tests/test_archon_native.py 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/python-native-parity.log"
 
       - name: Record toolchain versions and SHA-256 receipts
         run: |
