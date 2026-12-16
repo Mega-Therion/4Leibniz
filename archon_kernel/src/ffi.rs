@@ -824,22 +824,22 @@ mod tests {
     }
 
     #[test]
-        fn proof_search_json_boundary_returns_direct_proof_step() {
-            let request = json!({
-                "claim": {
-                    "name": "A",
-                    "premises": [{"text": "x >= y", "normalized": "x ≥ y"}],
-                    "conclusion": "x >= y",
-                    "source": null,
-                    "status": "open",
-                    "tags": []
-                }
-            });
-            let bytes = process_proof_search_request(&serde_json::to_vec(&request).unwrap()).unwrap();
-            let response: Value = serde_json::from_slice(&bytes).unwrap();
-            assert_eq!(response["outcome"], "proved");
-            assert_eq!(response["steps"][0]["rule"], "direct");
-            assert_eq!(response["steps"][0]["from_premises"], json!(["x >= y"]));
-        }
+    fn proof_search_json_boundary_returns_direct_proof_step() {
+        let request = json!({
+            "claim": {
+                "name": "A",
+                "premises": [{"text": "x >= y", "normalized": "x ≥ y"}],
+                "conclusion": "x >= y",
+                "source": null,
+                "status": "open",
+                "tags": []
+            }
+        });
+        let bytes = process_proof_search_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(response["outcome"], "proved");
+        assert_eq!(response["steps"][0]["rule"], "direct");
+        assert_eq!(response["steps"][0]["from_premises"], json!(["x >= y"]));
+    }
 
 }
