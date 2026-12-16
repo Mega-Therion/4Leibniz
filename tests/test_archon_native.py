@@ -108,8 +108,8 @@ class NativeCrossShardTests(unittest.TestCase):
             )
 
     @unittest.skipUnless(
-        native_available(),
-        "Archon Kernel cdylib is not loaded",
+        cross_shard_native_available(),
+        "Archon Kernel native cross-shard API is not loaded",
     )
     def test_cross_shard_failed_prepare_matches_python_reference(self):
         from cross_shard import Shard, _atomic_commit_reference, atomic_commit
