@@ -47,6 +47,9 @@ pub fn relation(text: &str) -> Option<Relation> {
         } else {
             None
         };
+        if index > 0 && matches!(bytes[index - 1], b'<' | b'>') {
+            continue;
+        }
         if let Some((operator, width)) = operator {
             let left = text[..index].trim();
             let right = text[index + width..].trim();
@@ -214,7 +217,7 @@ mod tests {
 
     #[test]
     fn parses_claim_through_native_universal_calculus() {
-        let parsed = parse("claim A:\\n given x >= y\\n infer x >= y\\n").unwrap();
+        let parsed = parse("claim A:\n given x >= y\n infer x >= y\n").unwrap();
         assert_eq!(search(&parsed).outcome, "proved");
     }
 }
