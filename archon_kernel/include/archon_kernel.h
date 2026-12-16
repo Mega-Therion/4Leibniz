@@ -11,6 +11,22 @@ extern "C" {
 /* Incompatible C ABI changes require an ABI version increment. */
 uint32_t archon_kernel_abi_version(void);
 
+/* Native weighted consensus primitive. */
+intptr_t archon_consensus_reach_json(
+    const uint8_t *input,
+    size_t input_len,
+    uint8_t *output,
+    size_t output_capacity
+);
+
+/* Universal Calculus parser, typed IR compiler, and unverified Lean skeleton. */
+intptr_t archon_ucalculus_compile_json(
+    const uint8_t *input,
+    size_t input_len,
+    uint8_t *output,
+    size_t output_capacity
+);
+
 /* Execute the native Phase 10 cross-shard prepare/commit coordinator. */
 intptr_t archon_cross_shard_atomic_commit_json(
     const uint8_t *input,
