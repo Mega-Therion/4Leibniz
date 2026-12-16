@@ -722,25 +722,6 @@ pub unsafe extern "C" fn archon_proof_search_json(
     payload.len() as isize
 }
 
-    #[test]
-    fn proof_search_json_boundary_returns_direct_proof_step() {
-        let request = json!({
-            "claim": {
-                "name": "A",
-                "premises": [{"text": "x >= y", "normalized": "x ≥ y"}],
-                "conclusion": "x >= y",
-                "source": null,
-                "status": "open",
-                "tags": []
-            }
-        });
-        let bytes = process_proof_search_request(&serde_json::to_vec(&request).unwrap()).unwrap();
-        let response: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(response["outcome"], "proved");
-        assert_eq!(response["steps"][0]["rule"], "direct");
-        assert_eq!(response["steps"][0]["from_premises"], json!(["x >= y"]));
-    }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -829,7 +810,10 @@ mod tests {
         let bytes = process_ucalculus_request(&serde_json::to_vec(&request).unwrap()).unwrap();
         let response: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(response["claim"]["name"], "Stability");
-        assert!(response["lean"].as_str().unwrap().contains("UNVERIFIED PROOF OBLIGATION"));
+        assert!(response["lean"]
+            .as_str()
+            .unwrap()
+            .contains("UNVERIFIED PROOF OBLIGATION"));
         assert!(response["lean"].as_str().unwrap().contains("sorry"));
     }
 
@@ -838,4 +822,24 @@ mod tests {
         let error = process_bft_request(br#"{"peers": "not-an-array", "votes": []}"#).unwrap_err();
         assert!(error.contains("peers"));
     }
+
+    #[test]
+        fn proof_search_json_boundary_returns_direct_proof_step() {
+            let request = json!({
+                "claim": {
+                    "name": "A",
+                    "premises": [{"text": "x >= y", "normalized": "x ≥ y"}],
+                    "conclusion": "x >= y",
+                    "source": null,
+                    "status": "open",
+                    "tags": []
+                }
+            });
+            let bytes = process_proof_search_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+            let response: Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(response["outcome"], "proved");
+            assert_eq!(response["steps"][0]["rule"], "direct");
+            assert_eq!(response["steps"][0]["from_premises"], json!(["x >= y"]));
+        }
+
 }
