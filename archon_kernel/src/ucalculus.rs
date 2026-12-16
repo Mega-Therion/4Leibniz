@@ -148,7 +148,7 @@ pub fn parse(text: &str) -> Result<Claim, SyntaxError> {
                 return Err(SyntaxError("a given clause cannot be empty".into()));
             }
             premises.push(Premise {
-                normalized: body.replace(">=", " ≥ ").replace("->", " → "),
+                normalized: normalize(&body.replace(">=", " ≥ ").replace("->", " → ")),
                 text: body,
             });
         } else if let Some(body) = line.strip_prefix("infer ") {
@@ -264,7 +264,7 @@ mod tests {
         assert_eq!(compiled.ir.claim.premises.len(), 2);
         assert_eq!(
             compiled.ir.claim.premises[0].normalized,
-            "drive u  ≥  dissipation gamma"
+            "drive u ≥ dissipation gamma"
         );
         assert_eq!(
             compiled.ir.fingerprint,
