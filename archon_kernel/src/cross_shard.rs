@@ -189,10 +189,7 @@ impl Shard {
         for (key, value) in &writes {
             self.state.insert(key.clone(), value.clone());
         }
-        self.append_log(
-            txid,
-            json!({"writes": writes, "phase": "commit"}),
-        );
+        self.append_log(txid, json!({"writes": writes, "phase": "commit"}));
         if let Some(prepared) = self.prepared.get_mut(txid).and_then(Value::as_object_mut) {
             prepared.insert("phase".to_string(), Value::String("committed".to_string()));
         }
@@ -274,7 +271,10 @@ fn output_shards(shards: &[Shard]) -> Value {
             .map(|shard| {
                 let mut snapshot = shard.snapshot();
                 if let Some(object) = snapshot.as_object_mut() {
-                    object.insert("prepared".to_string(), Value::Object(shard.prepared.clone()));
+                    object.insert(
+                        "prepared".to_string(),
+                        Value::Object(shard.prepared.clone()),
+                    );
                 }
                 snapshot
             })
@@ -291,7 +291,9 @@ pub fn atomic_commit_json(request: &Value) -> Result<Value, String> {
         .and_then(Value::as_str)
         .ok_or_else(|| "field 'txid' must be a string".to_string())?;
     let mut shards = load_shards(
-        object.get("shards").ok_or_else(|| "field 'shards' is required".to_string())?,
+        object
+            .get("shards")
+            .ok_or_else(|| "field 'shards' is required".to_string())?,
     )?;
     let writes_by_shard = object
         .get("writes_by_shard")
@@ -411,7 +413,9 @@ pub fn recover_in_doubt_json(request: &Value) -> Result<Value, String> {
         return Err("invalid coordinator decision".to_string());
     }
     let mut shards = load_shards(
-        object.get("shards").ok_or_else(|| "field 'shards' is required".to_string())?,
+        object
+            .get("shards")
+            .ok_or_else(|| "field 'shards' is required".to_string())?,
     )?;
 
     let mut resolved = Vec::new();
