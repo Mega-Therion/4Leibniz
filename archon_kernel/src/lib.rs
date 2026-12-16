@@ -22,8 +22,8 @@
 //! receipts).
 
 pub mod bft;
-pub mod counterexample;
 pub mod consensus;
+pub mod counterexample;
 pub mod cross_shard;
 pub mod durable_log;
 pub mod epistemic;
