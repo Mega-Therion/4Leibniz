@@ -823,6 +823,51 @@ mod tests {
     use super::*;
 
     #[test]
+    fn durable_log_json_boundary_preserves_python_golden_digest_and_recovery() {
+        let request = json!({
+            "operation": "append",
+            "entries": [],
+            "proposal_id": "tx-1",
+            "payload": {
+                "writes": {"balance": 10, "memo": "café"},
+                "phase": "commit"
+            }
+        });
+        let bytes = process_durable_log_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            response["entry"]["entry_hash"],
+            "cde6ecb30822b8ee27de293f89c2ff3ab7d888bf9610f52635baaba207afea36"
+        );
+        assert_eq!(response["snapshot"]["last_sequence"], 1);
+
+        let recover = json!({
+            "operation": "recover",
+            "entries": response["snapshot"]["entries"]
+        });
+        let recovered = process_durable_log_request(&serde_json::to_vec(&recover).unwrap()).unwrap();
+        let recovered_value: Value = serde_json::from_slice(&recovered).unwrap();
+        assert_eq!(recovered_value["snapshot"], response["snapshot"]);
+    }
+
+    #[test]
+    fn durable_log_json_boundary_rejects_tampered_recovery() {
+        let request = json!({
+            "operation": "recover",
+            "entries": [{
+                "sequence": 1,
+                "proposal_id": "tx-1",
+                "payload": {"value": "tampered"},
+                "previous_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "entry_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+            }]
+        });
+        let error = process_durable_log_request(&serde_json::to_vec(&request).unwrap())
+            .unwrap_err();
+        assert!(error.contains("durable-log recovery failed"));
+    }
+
+    #[test]
     fn bft_json_boundary_preserves_python_golden_vector() {
         let mut peers = Vec::new();
         let mut votes = Vec::new();
