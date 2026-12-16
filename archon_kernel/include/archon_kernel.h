@@ -1,0 +1,34 @@
+#ifndef ARCHON_KERNEL_H
+#define ARCHON_KERNEL_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Incompatible C ABI changes require an ABI version increment. */
+uint32_t archon_kernel_abi_version(void);
+
+/*
+ * Execute the native BFT decision engine.
+ * Returns the JSON response length. Negative values indicate invalid buffers
+ * or a too-small output buffer (the required capacity is returned negated).
+ * JSON request/result errors are returned as a JSON object with an "error".
+ *
+ * Safety: input and output must point to valid memory for their declared
+ * lengths and remain valid for the duration of the call.
+ */
+intptr_t archon_bft_decide_json(
+    const uint8_t *input,
+    size_t input_len,
+    uint8_t *output,
+    size_t output_capacity
+);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* ARCHON_KERNEL_H */
