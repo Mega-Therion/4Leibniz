@@ -491,6 +491,177 @@ pub unsafe extern "C" fn archon_cross_shard_recover_json(
     payload.len() as isize
 }
 
+
+fn process_consensus_request(input: &[u8]) -> Result<Vec<u8>, String> {
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let object = request
+        .as_object()
+        .ok_or_else(|| "request must be a JSON object".to_string())?;
+    let peer_values = object
+        .get("peers")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "field 'peers' must be an array".to_string())?;
+    let vote_values = object
+        .get("votes")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "field 'votes' must be an array".to_string())?;
+
+    let mut peers = Vec::with_capacity(peer_values.len());
+    for (index, value) in peer_values.iter().enumerate() {
+        let peer = value
+            .as_object()
+            .ok_or_else(|| format!("peers[{index}] must be an object"))?;
+        let capabilities = match peer.get("capabilities") {
+            None => vec!["lean".to_string(), "search".to_string()],
+            Some(Value::Array(values)) => values
+                .iter()
+                .enumerate()
+                .map(|(cap_index, value)| {
+                    value.as_str().map(str::to_owned).ok_or_else(|| {
+                        format!("peers[{index}].capabilities[{cap_index}] must be a string")
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => {
+                return Err(format!("peers[{index}].capabilities must be an array"));
+            }
+        };
+        peers.push(crate::consensus::Peer {
+            node_id: required_string(peer, "node_id")?,
+            weight: optional_i64(peer, "weight", 1)?,
+            capabilities,
+        });
+    }
+
+    let mut votes = Vec::with_capacity(vote_values.len());
+    for (index, value) in vote_values.iter().enumerate() {
+        let vote = value
+            .as_object()
+            .ok_or_else(|| format!("votes[{index}] must be an object"))?;
+        let rationale = match vote.get("rationale") {
+            None => String::new(),
+            Some(value) => value
+                .as_str()
+                .ok_or_else(|| format!("votes[{index}].rationale must be a string"))?
+                .to_owned(),
+        };
+        votes.push(crate::consensus::Vote {
+            node_id: required_string(vote, "node_id")?,
+            proposal_hash: required_string(vote, "proposal_hash")?,
+            status: required_string(vote, "status")?,
+            rationale,
+        });
+    }
+
+    let threshold = match object.get("threshold") {
+        None => 2.0 / 3.0,
+        Some(value) => value
+            .as_f64()
+            .ok_or_else(|| "field 'threshold' must be numeric".to_string())?,
+    };
+    let result = crate::consensus::reach_consensus(&peers, &votes, threshold);
+    serde_json::to_vec(&crate::consensus::result_json(&result))
+        .map_err(|error| format!("could not serialize consensus result: {error}"))
+}
+
+/// Run the native weighted consensus primitive through the version-1 JSON ABI.
+///
+/// # Safety
+/// input must reference input_len readable bytes and output must reference
+/// output_capacity writable bytes for the duration of this call.
+#[no_mangle]
+pub unsafe extern "C" fn archon_consensus_reach_json(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+    output_capacity: usize,
+) -> isize {
+    if input.is_null() || input_len == 0 {
+        return -1;
+    }
+    if input_len > MAX_REQUEST_BYTES {
+        return -2;
+    }
+    if output.is_null() || output_capacity == 0 {
+        return -3;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointer validity and length are the caller's documented ABI contract.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        process_consensus_request(bytes)
+    }));
+    let payload = match result {
+        Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
+        Ok(Ok(_)) => error_payload("consensus response exceeds the native ABI output bound"),
+        Ok(Err(error)) => error_payload(&error),
+        Err(_) => error_payload("panic contained at the native ABI boundary"),
+    };
+    if payload.len() > output_capacity {
+        return -(payload.len() as isize);
+    }
+    // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
+    unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
+    payload.len() as isize
+}
+
+fn process_ucalculus_request(input: &[u8]) -> Result<Vec<u8>, String> {
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let object = request
+        .as_object()
+        .ok_or_else(|| "request must be a JSON object".to_string())?;
+    let text = required_string(object, "text")?;
+    let compiled = crate::ucalculus::compile_text(&text).map_err(|error| error.to_string())?;
+    let ir = serde_json::to_value(&compiled.ir)
+        .map_err(|error| format!("could not serialize Universal Calculus IR: {error}"))?;
+    serde_json::to_vec(&json!({"ir": ir, "lean": compiled.lean}))
+        .map_err(|error| format!("could not serialize Universal Calculus result: {error}"))
+}
+
+/// Compile a Universal Calculus claim to typed IR and an explicitly unverified
+/// Lean obligation through the version-1 JSON ABI.
+///
+/// # Safety
+/// input must reference input_len readable bytes and output must reference
+/// output_capacity writable bytes for the duration of this call.
+#[no_mangle]
+pub unsafe extern "C" fn archon_ucalculus_compile_json(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+    output_capacity: usize,
+) -> isize {
+    if input.is_null() || input_len == 0 {
+        return -1;
+    }
+    if input_len > MAX_REQUEST_BYTES {
+        return -2;
+    }
+    if output.is_null() || output_capacity == 0 {
+        return -3;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: pointer validity and length are the caller's documented ABI contract.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        process_ucalculus_request(bytes)
+    }));
+    let payload = match result {
+        Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
+        Ok(Ok(_)) => error_payload("Universal Calculus response exceeds the native ABI output bound"),
+        Ok(Err(error)) => error_payload(&error),
+        Err(_) => error_payload("panic contained at the native ABI boundary"),
+    };
+    if payload.len() > output_capacity {
+        return -(payload.len() as isize);
+    }
+    // SAFETY: pointer validity and capacity are the caller's documented ABI contract.
+    unsafe { ptr::copy_nonoverlapping(payload.as_ptr(), output, payload.len()) };
+    payload.len() as isize
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
