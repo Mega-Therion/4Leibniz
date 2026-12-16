@@ -35,6 +35,14 @@ intptr_t archon_multiprover_aggregate_json(
     size_t output_capacity
 );
 
+/* Run the Rust Groth16 validation gate and its snarkjs verification backend. */
+intptr_t archon_groth16_verify_json(
+    const uint8_t *input,
+    size_t input_len,
+    uint8_t *output,
+    size_t output_capacity
+);
+
 #ifdef __cplusplus
 }
 #endif
