@@ -725,6 +725,36 @@ mod tests {
     }
 
     #[test]
+    fn consensus_json_boundary_preserves_weighted_vote_semantics() {
+        let request = json!({
+            "peers": [{"node_id": "a"}, {"node_id": "b"}, {"node_id": "c"}],
+            "votes": [
+                {"node_id": "a", "proposal_hash": "p", "status": "derived"},
+                {"node_id": "b", "proposal_hash": "p", "status": "derived"},
+                {"node_id": "c", "proposal_hash": "p", "status": "open"}
+            ]
+        });
+        let bytes = process_consensus_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(response["status"], "derived");
+        assert_eq!(response["accepted"], true);
+        assert_eq!(response["quorum_weight"], 2);
+        assert_eq!(response["dissent"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn ucalculus_json_boundary_returns_ir_and_unverified_lean() {
+        let request = json!({
+            "text": "claim Stability:\\n  given drive u >= dissipation gamma\\n  infer drive u >= dissipation gamma\\n"
+        });
+        let bytes = process_ucalculus_request(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(response["ir"]["claim"]["name"], "Stability");
+        assert!(response["lean"].as_str().unwrap().contains("UNVERIFIED PROOF OBLIGATION"));
+        assert!(response["lean"].as_str().unwrap().contains("sorry"));
+    }
+
+    #[test]
     fn malformed_bft_request_is_rejected_as_json_error() {
         let error = process_bft_request(br#"{"peers": "not-an-array", "votes": []}"#).unwrap_err();
         assert!(error.contains("peers"));
