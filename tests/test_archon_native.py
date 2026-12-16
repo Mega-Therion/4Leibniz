@@ -69,3 +69,92 @@ class NativeBFTTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NativeCrossShardTests(unittest.TestCase):
+    @unittest.skipUnless(
+        native_available(),
+        "Archon Kernel cdylib is not loaded",
+    )
+    def test_cross_shard_commit_matches_python_reference(self):
+        from cross_shard import (
+            Shard,
+            _atomic_commit_reference,
+            atomic_commit,
+        )
+
+        reference_shards = {
+            "a": Shard("a", {"balance": 10}),
+            "b": Shard("b", {"balance": 20}),
+        }
+        native_shards = {
+            "a": Shard("a", {"balance": 10}),
+            "b": Shard("b", {"balance": 20}),
+        }
+        writes = {"a": {"balance": 7}, "b": {"balance": 23}}
+
+        expected = _atomic_commit_reference("tx-1", reference_shards, writes)
+        observed = atomic_commit("tx-1", native_shards, writes)
+
+        self.assertEqual(observed, expected)
+        for shard_id in reference_shards:
+            self.assertEqual(
+                native_shards[shard_id].snapshot(),
+                reference_shards[shard_id].snapshot(),
+            )
+            self.assertEqual(
+                native_shards[shard_id].prepared,
+                reference_shards[shard_id].prepared,
+            )
+
+    @unittest.skipUnless(
+        native_available(),
+        "Archon Kernel cdylib is not loaded",
+    )
+    def test_cross_shard_failed_prepare_matches_python_reference(self):
+        from cross_shard import Shard, _atomic_commit_reference, atomic_commit
+
+        reference_shards = {
+            "a": Shard("a", {"balance": 10}),
+            "b": Shard("b", {}),
+        }
+        native_shards = {
+            "a": Shard("a", {"balance": 10}),
+            "b": Shard("b", {}),
+        }
+        writes = {"a": {"balance": 7}, "b": {"new_key": None}}
+
+        expected = _atomic_commit_reference("tx-2", reference_shards, writes)
+        observed = atomic_commit("tx-2", native_shards, writes)
+
+        self.assertEqual(observed, expected)
+        self.assertEqual(native_shards["a"].snapshot(), reference_shards["a"].snapshot())
+        self.assertEqual(native_shards["a"].prepared, reference_shards["a"].prepared)
+
+    @unittest.skipUnless(
+        native_available(),
+        "Archon Kernel cdylib is not loaded",
+    )
+    def test_cross_shard_recovery_matches_python_reference(self):
+        from cross_shard import (
+            Shard,
+            _recover_in_doubt_reference,
+            recover_in_doubt,
+        )
+
+        reference_shards = {"a": Shard("a", {"balance": 10})}
+        native_shards = {"a": Shard("a", {"balance": 10})}
+        for shards in (reference_shards, native_shards):
+            shard = shards["a"]
+            shard.prepared["tx-3"] = {
+                "writes": {"balance": 9},
+                "digest": "prepared-digest",
+                "phase": "prepared",
+            }
+
+        expected = _recover_in_doubt_reference("tx-3", reference_shards, "commit")
+        observed = recover_in_doubt("tx-3", native_shards, "commit")
+
+        self.assertEqual(observed, expected)
+        self.assertEqual(native_shards["a"].snapshot(), reference_shards["a"].snapshot())
+        self.assertEqual(native_shards["a"].prepared, reference_shards["a"].prepared)
