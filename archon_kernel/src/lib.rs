@@ -23,6 +23,7 @@
 
 pub mod bft;
 pub mod counterexample;
+pub mod cross_shard;
 pub mod epistemic;
 pub mod jsoncanon;
 pub mod multiprover;
