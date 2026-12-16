@@ -18,6 +18,7 @@
 //! | [`durable_log`] | `durable_log.py` (ordered hash-chain log) |
 //! | [`ucalculus`] | `ucalculus.py` (parser, typed IR, and unverified Lean skeleton) |
 //! | [`multiprover`] | `multiprover.py::aggregate` |
+//! | [`proof_engine`] | `proof_engine.py` (bounded direct-premise and transitivity search) |
 //! | [`jsoncanon`] | CPython `json.dumps` canonicalization used by the hash inputs above, durable log, and Universal Calculus IR |
 //!
 //! Hash parity with the Python reference is tested against golden
