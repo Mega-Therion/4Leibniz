@@ -822,7 +822,6 @@ pub unsafe extern "C" fn archon_durable_log_json(
     payload.len() as isize
 }
 
-
 const MAX_COUNTEREXAMPLE_SEARCH_STEPS: u64 = 1_000_000;
 
 fn process_counterexample_request(input: &[u8]) -> Result<Vec<u8>, String> {
@@ -1011,8 +1010,8 @@ mod tests {
             },
             "max_bound": 100
         });
-        let error = process_counterexample_request(&serde_json::to_vec(&request).unwrap())
-            .unwrap_err();
+        let error =
+            process_counterexample_request(&serde_json::to_vec(&request).unwrap()).unwrap_err();
         assert!(error.contains("native search work limit exceeded"));
     }
 
