@@ -13,8 +13,12 @@
 //! | [`counterexample`] | `counterexample.py`; `ucalculus.py` (`Claim`, `Premise`); `proof_engine.py::_relation` |
 //! | [`zk_verify`] | `zk_verify.py` (shape bounds + snarkjs delegation) |
 //! | [`bft`] | `bft.py::decide` |
+//! | [`consensus`] | `consensus.py::reach_consensus` |
+//! | [`cross_shard`] | `cross_shard.py` (two-phase transaction reference model) |
+//! | [`durable_log`] | `durable_log.py` (ordered hash-chain log) |
+//! | [`ucalculus`] | `ucalculus.py` (parser, typed IR, and unverified Lean skeleton) |
 //! | [`multiprover`] | `multiprover.py::aggregate` |
-//! | [`jsoncanon`] | CPython `json.dumps` canonicalization used by the hash inputs above |
+//! | [`jsoncanon`] | CPython `json.dumps` canonicalization used by the hash inputs above, durable log, and Universal Calculus IR |
 //!
 //! Hash parity with the Python reference is tested against golden
 //! values produced by running the Python modules themselves
