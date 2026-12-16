@@ -56,6 +56,25 @@ def _load_library():
                 ctypes.c_size_t,
             ]
             library.archon_groth16_verify_json.restype = ctypes.c_ssize_t
+            try:
+                library.archon_cross_shard_atomic_commit_json.argtypes = [
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                ]
+                library.archon_cross_shard_atomic_commit_json.restype = ctypes.c_ssize_t
+                library.archon_cross_shard_recover_json.argtypes = [
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                ]
+                library.archon_cross_shard_recover_json.restype = ctypes.c_ssize_t
+            except AttributeError:
+                # Older ABI-compatible builds still expose BFT/ZK/multi-prover.
+                library.archon_cross_shard_atomic_commit_json = None
+                library.archon_cross_shard_recover_json = None
             if library.archon_kernel_abi_version() != 1:
                 continue
             return library
@@ -175,3 +194,92 @@ def verify_groth16_native(proof, public_signals, verification_key, circuits_dir,
     if "error" in result:
         raise ValueError(f"Archon Kernel Groth16 request failed: {result['error']}")
     return result
+
+
+def cross_shard_native_available() -> bool:
+    """Return whether this loaded cdylib exposes the Phase 10 native API."""
+    return (
+        _LIBRARY is not None
+        and getattr(_LIBRARY, "archon_cross_shard_atomic_commit_json", None) is not None
+        and getattr(_LIBRARY, "archon_cross_shard_recover_json", None) is not None
+    )
+
+
+def _call_cross_shard(function, request, operation):
+    if function is None:
+        raise RuntimeError("Archon Kernel native cross-shard API is unavailable")
+    encoded = json.dumps(
+        request, separators=(",", ":"), ensure_ascii=True
+    ).encode("utf-8")
+    if not encoded or len(encoded) > _MAX_REQUEST_BYTES:
+        raise ValueError(
+            f"{operation} native request is empty or exceeds the 1 MiB ABI bound"
+        )
+
+    input_buffer = (ctypes.c_uint8 * len(encoded)).from_buffer_copy(encoded)
+    output_buffer = (ctypes.c_uint8 * _MAX_OUTPUT_BYTES)()
+    result_len = function(
+        input_buffer, len(encoded), output_buffer, len(output_buffer)
+    )
+    if result_len < 0:
+        raise RuntimeError(
+            f"Archon Kernel native {operation} ABI rejected the request "
+            f"(code {result_len})"
+        )
+
+    result = json.loads(bytes(output_buffer[:result_len]).decode("utf-8"))
+    if "error" in result:
+        raise ValueError(f"Archon Kernel native {operation} failed: {result['error']}")
+    return result
+
+
+def _shard_to_native(shard):
+    from dataclasses import asdict, is_dataclass
+
+    entries = [
+        asdict(entry) if is_dataclass(entry) else dict(entry)
+        for entry in shard.log.entries
+    ]
+    return {
+        "shard_id": shard.shard_id,
+        "state": dict(shard.state),
+        "prepared": dict(shard.prepared),
+        "log_entries": entries,
+    }
+
+
+def atomic_commit_cross_shard_native(txid, shards, writes_by_shard, reachable=None):
+    """Run Phase 10 atomic_commit in Rust without mutating the Python objects."""
+    if not cross_shard_native_available():
+        raise RuntimeError("Archon Kernel native cross-shard API is unavailable")
+    request = {
+        "txid": txid,
+        "shards": [_shard_to_native(shard) for shard in shards.values()],
+        "writes_by_shard": {
+            shard_id: dict(writes)
+            for shard_id, writes in writes_by_shard.items()
+        },
+    }
+    if reachable is not None:
+        request["reachable"] = list(reachable)
+    return _call_cross_shard(
+        _LIBRARY.archon_cross_shard_atomic_commit_json,
+        request,
+        "cross-shard atomic commit",
+    )
+
+
+def recover_cross_shard_native(txid, shards, decision):
+    """Run Phase 10 recover_in_doubt in Rust without mutating Python objects."""
+    if not cross_shard_native_available():
+        raise RuntimeError("Archon Kernel native cross-shard API is unavailable")
+    request = {
+        "txid": txid,
+        "decision": decision,
+        "shards": [_shard_to_native(shard) for shard in shards.values()],
+    }
+    return _call_cross_shard(
+        _LIBRARY.archon_cross_shard_recover_json,
+        request,
+        "cross-shard recovery",
+    )
