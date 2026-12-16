@@ -328,6 +328,21 @@ class NativeCounterexampleTests(unittest.TestCase):
         self.assertEqual(result.outcome, "no-witness")
         self.assertIn("not proved", result.explanation)
 
+    def test_native_search_budget_is_fail_closed(self):
+        from counterexample import find
+        from ucalculus import Claim, Premise
+
+        claim = Claim(
+            name="Budget",
+            premises=(Premise("x >= y", "x ≥ y"),),
+            conclusion="x > y",
+            source=None,
+            status="open",
+            tags=(),
+        )
+        with self.assertRaisesRegex(ValueError, "native search work limit exceeded"):
+            find(claim, 100)
+
     def test_native_result_handles_arbitrary_precision_literal_comparison(self):
         from counterexample import _find_reference, find
         from ucalculus import Claim, Premise
