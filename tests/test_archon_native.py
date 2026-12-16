@@ -8,6 +8,7 @@ from archon_kernel_native import (
     consensus_native_available,
     cross_shard_native_available,
     native_available,
+    proof_search_native_available,
     ucalculus_native_available,
 )
 from bft import BFTPeer, BFTVote, decide
@@ -200,6 +201,29 @@ class NativeUniversalCalculusTests(unittest.TestCase):
         expected = _compile_text_reference(source)
         observed = compile_text(source)
         self.assertEqual(observed, expected)
+
+
+@unittest.skipUnless(
+    native_available() and proof_search_native_available(),
+    "Archon Kernel native proof-search API is not loaded",
+)
+class NativeProofSearchTests(unittest.TestCase):
+    def test_direct_and_transitive_search_match_python_reference(self):
+        from proof_engine import _search_reference, search
+        from ucalculus import Claim, Premise
+
+        claim = Claim(
+            name="Stability",
+            premises=(
+                Premise("a >= b", "a ≥ b"),
+                Premise("b >= c", "b ≥ c"),
+            ),
+            conclusion="a >= c",
+            source=None,
+            status="open",
+            tags=(),
+        )
+        self.assertEqual(search(claim), _search_reference(claim))
 
 
 if __name__ == "__main__":
