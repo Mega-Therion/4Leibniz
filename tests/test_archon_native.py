@@ -132,9 +132,10 @@ class NativeCrossShardTests(unittest.TestCase):
         self.assertEqual(native_shards["a"].prepared, reference_shards["a"].prepared)
 
     @unittest.skipUnless(
-        native_available(),
-        "Archon Kernel cdylib is not loaded",
+        cross_shard_native_available(),
+        "Archon Kernel native cross-shard API is not loaded",
     )
+
     def test_cross_shard_recovery_matches_python_reference(self):
         from cross_shard import (
             Shard,
