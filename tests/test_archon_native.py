@@ -191,12 +191,12 @@ class NativeUniversalCalculusTests(unittest.TestCase):
         from ucalculus import _compile_text_reference, compile_text
 
         source = (
-            "claim Stability:\\n"
-            "  given drive u >= dissipation gamma\\n"
-            "  given gamma >= continuity_floor\\n"
-            "  infer u >= continuity_floor\\n"
-            "  source: Harmonia Praestabilita\\n"
-            "  tag: physics, logic\\n"
+            "claim Stability:\n"
+            "  given drive u >= dissipation gamma\n"
+            "  given gamma >= continuity_floor\n"
+            "  infer u >= continuity_floor\n"
+            "  source: Harmonia Praestabilita\n"
+            "  tag: physics, logic\n"
         )
         expected = _compile_text_reference(source)
         observed = compile_text(source)
