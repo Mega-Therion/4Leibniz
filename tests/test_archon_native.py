@@ -132,6 +132,7 @@ class NativeCrossShardTests(unittest.TestCase):
         expected = _atomic_commit_reference("tx-2", reference_shards, writes)
         observed = atomic_commit("tx-2", native_shards, writes)
 
+        self.maxDiff = None
         self.assertEqual(observed, expected)
         self.assertEqual(native_shards["a"].snapshot(), reference_shards["a"].snapshot())
         self.assertEqual(native_shards["a"].prepared, reference_shards["a"].prepared)
