@@ -75,6 +75,26 @@ def _load_library():
                 # Older ABI-compatible builds still expose BFT/ZK/multi-prover.
                 library.archon_cross_shard_atomic_commit_json = None
                 library.archon_cross_shard_recover_json = None
+            try:
+                library.archon_consensus_reach_json.argtypes = [
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                ]
+                library.archon_consensus_reach_json.restype = ctypes.c_ssize_t
+            except AttributeError:
+                library.archon_consensus_reach_json = None
+            try:
+                library.archon_ucalculus_compile_json.argtypes = [
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                ]
+                library.archon_ucalculus_compile_json.restype = ctypes.c_ssize_t
+            except AttributeError:
+                library.archon_ucalculus_compile_json = None
             if library.archon_kernel_abi_version() != 1:
                 continue
             return library
@@ -283,3 +303,72 @@ def recover_cross_shard_native(txid, shards, decision):
         request,
         "cross-shard recovery",
     )
+
+def _call_native_json(function, request, operation):
+    if function is None:
+        raise RuntimeError(f"Archon Kernel native {operation} API is unavailable")
+    encoded = json.dumps(
+        request, separators=(",", ":"), ensure_ascii=True
+    ).encode("utf-8")
+    if not encoded or len(encoded) > _MAX_REQUEST_BYTES:
+        raise ValueError(
+            f"{operation} native request is empty or exceeds the 1 MiB ABI bound"
+        )
+    input_buffer = (ctypes.c_uint8 * len(encoded)).from_buffer_copy(encoded)
+    output_buffer = (ctypes.c_uint8 * _MAX_OUTPUT_BYTES)()
+    result_len = function(
+        input_buffer, len(encoded), output_buffer, len(output_buffer)
+    )
+    if result_len < 0:
+        raise RuntimeError(
+            f"Archon Kernel native {operation} ABI rejected the request "
+            f"(code {result_len})"
+        )
+    result = json.loads(bytes(output_buffer[:result_len]).decode("utf-8"))
+    if "error" in result:
+        raise ValueError(f"Archon Kernel native {operation} failed: {result['error']}")
+    return result
+
+
+def consensus_native_available() -> bool:
+    """Return whether the loaded cdylib exposes native weighted consensus."""
+    return (
+        _LIBRARY is not None
+        and getattr(_LIBRARY, "archon_consensus_reach_json", None) is not None
+    )
+
+
+def reach_consensus_native(peers, votes, threshold=2 / 3):
+    """Call the native weighted consensus primitive and return its result dict."""
+    if not consensus_native_available():
+        raise RuntimeError("Archon Kernel native consensus API is unavailable")
+    peer_fields = ("node_id", "weight", "capabilities")
+    vote_fields = ("node_id", "proposal_hash", "status", "rationale")
+    request = {
+        "peers": [_mapping(peer, peer_fields) for peer in peers],
+        "votes": [_mapping(vote, vote_fields) for vote in votes],
+        "threshold": threshold,
+    }
+    return _call_native_json(
+        _LIBRARY.archon_consensus_reach_json, request, "weighted consensus"
+    )
+
+
+def ucalculus_native_available() -> bool:
+    """Return whether the loaded cdylib exposes the Universal Calculus compiler."""
+    return (
+        _LIBRARY is not None
+        and getattr(_LIBRARY, "archon_ucalculus_compile_json", None) is not None
+    )
+
+
+def compile_ucalculus_native(text):
+    """Compile a Universal Calculus claim with the native parser and typed IR."""
+    if not ucalculus_native_available():
+        raise RuntimeError("Archon Kernel native Universal Calculus API is unavailable")
+    return _call_native_json(
+        _LIBRARY.archon_ucalculus_compile_json,
+        {"text": text},
+        "Universal Calculus compile",
+    )
+
