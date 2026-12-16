@@ -251,6 +251,31 @@ fn certify(
     })
 }
 
+/// Estimate the exhaustive integer assignments visited by the bounded search.
+/// Used by the FFI boundary to cap untrusted native workloads before execution.
+pub fn estimate_search_steps(claim: &Claim, max_bound: i64) -> Option<u64> {
+    if max_bound < 0 {
+        return Some(0);
+    }
+
+    let mut symbols = BTreeMap::<String, ()>::new();
+    for premise in &claim.premises {
+        for term in terms(&premise.text) {
+            symbols.insert(term, ());
+        }
+    }
+    for term in terms(&claim.conclusion) {
+        symbols.insert(term, ());
+    }
+    let exponent = u32::try_from(symbols.len()).ok()?;
+    let mut total = 0_u64;
+    for bound in 0..=max_bound {
+        let width = u64::try_from(bound.checked_mul(2)?.checked_add(1)?).ok()?;
+        total = total.checked_add(width.checked_pow(exponent)?)?;
+    }
+    Some(total)
+}
+
 /// Port of `counterexample.find`: escalating bounded search over integer
 /// assignments. `itertools.product` order is preserved (the last symbol
 /// cycles fastest), so the first witness found is the same witness the
