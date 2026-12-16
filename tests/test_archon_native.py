@@ -99,7 +99,9 @@ class NativeCrossShardTests(unittest.TestCase):
         expected = _atomic_commit_reference("tx-1", reference_shards, writes)
         observed = atomic_commit("tx-1", native_shards, writes)
 
-        self.assertEqual(observed, expected)
+        self.assertEqual(set(observed), set(expected))
+        for key in sorted(expected):
+            self.assertEqual(observed[key], expected[key], f"Universal Calculus mismatch in {key}")
         for shard_id in reference_shards:
             self.assertEqual(
                 native_shards[shard_id].snapshot(),
