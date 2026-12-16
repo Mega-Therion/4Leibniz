@@ -67,7 +67,7 @@ def parse(text: str) -> Claim:
             body = _normalize(line[6:])
             if not body:
                 raise SyntaxError("a given clause cannot be empty")
-            premises.append(Premise(text=body, normalized=_normalize(body.replace(">=", " ≥ ").replace("->", " → "))))
+            premises.append(Premise(text=body, normalized=" ".join(body.replace(">=", " ≥ ").replace("->", " → ").split())))
         elif line.startswith("infer "):
             if conclusion is not None:
                 raise SyntaxError("a claim may have only one infer clause")
