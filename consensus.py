@@ -39,7 +39,7 @@ def proposal_hash(payload: dict) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(canonical).hexdigest()
 
-def reach_consensus(peers: Iterable[Peer], votes: Iterable[Vote], threshold: float = 2/3) -> ConsensusResult:
+def _reach_consensus_reference(peers: Iterable[Peer], votes: Iterable[Vote], threshold: float = 2/3) -> ConsensusResult:
     peers = tuple(peers); votes = tuple(votes)
     weights = {p.node_id: p.weight for p in peers}
     total = sum(weights.values())
@@ -57,6 +57,29 @@ def reach_consensus(peers: Iterable[Peer], votes: Iterable[Vote], threshold: flo
         votes=valid, dissent=dissent,
         explanation=(f"{quorum}/{total} weighted votes support {status}; "
                      f"{'quorum reached' if accepted else 'quorum not reached'} at {threshold:.0%}."))
+
+def reach_consensus(peers: Iterable[Peer], votes: Iterable[Vote], threshold: float = 2/3) -> ConsensusResult:
+    """Use the Rust implementation when its cdylib is loaded; otherwise use Python."""
+    peers = tuple(peers)
+    votes = tuple(votes)
+    try:
+        from archon_kernel_native import consensus_native_available, reach_consensus_native
+    except ImportError:
+        return _reach_consensus_reference(peers, votes, threshold)
+    if not consensus_native_available():
+        return _reach_consensus_reference(peers, votes, threshold)
+    result = reach_consensus_native(peers, votes, threshold)
+    return ConsensusResult(
+        proposal_hash=result["proposal_hash"],
+        status=result["status"],
+        accepted=result["accepted"],
+        quorum_weight=result["quorum_weight"],
+        total_weight=result["total_weight"],
+        votes=tuple(Vote(**vote) for vote in result["votes"]),
+        dissent=tuple(Vote(**vote) for vote in result["dissent"]),
+        explanation=result["explanation"],
+    )
+
 
 def result_json(result: ConsensusResult) -> dict:
     return asdict(result)

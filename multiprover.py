@@ -7,6 +7,15 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 import hashlib, json
 
+try:
+    from archon_kernel_native import aggregate_proof_reports_native, native_available
+except ImportError:  # Source-only installs retain the Python reference path.
+    aggregate_proof_reports_native = None
+
+    def native_available() -> bool:
+        return False
+
+
 STATUSES = ("open", "conjectured", "axiomatic", "derived", "proven")
 @dataclass(frozen=True)
 class ProofReport:
@@ -19,6 +28,8 @@ class ProofReport:
 
 def aggregate(reports, required=2, require_independent=True):
     reports = tuple(reports)
+    if aggregate_proof_reports_native is not None and native_available():
+        return aggregate_proof_reports_native(reports, required, require_independent)
     valid = [r for r in reports if r.status in STATUSES and r.artifact_digest and r.prover_id]
     by_digest = {}
     for r in valid: by_digest.setdefault(r.artifact_digest, []).append(r)

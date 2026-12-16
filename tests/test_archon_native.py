@@ -1,0 +1,235 @@
+"""Native Rust BFT integration tests.
+
+Run after building archon_kernel with ARCHON_KERNEL_LIBRARY set to the cdylib.
+"""
+import json
+import unittest
+
+from archon_kernel_native import (
+    consensus_native_available,
+    cross_shard_native_available,
+    native_available,
+    proof_search_native_available,
+    ucalculus_native_available,
+)
+from bft import BFTPeer, BFTVote, decide
+from multiprover import ProofReport, aggregate
+from zk_verify import verify_groth16
+
+
+@unittest.skipUnless(native_available(), "Archon Kernel cdylib is not loaded")
+class NativeBFTTests(unittest.TestCase):
+    def test_honest_four_node_quorum_matches_python_golden_hash(self):
+        peers = [BFTPeer(f"n{i}") for i in range(4)]
+        votes = [BFTVote(f"n{i}", "p", "proven") for i in range(4)]
+
+        result = decide(peers, votes)
+
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["status"], "proven")
+        self.assertEqual(result["proposal_hash"], "7dd7aa715f08d4751f67f18d546835edbc34babbc5322810d329a0a2fbabe8da")
+        self.assertEqual(result["quorum_weight"], 4)
+        self.assertEqual(result["required_weight"], 3)
+        self.assertEqual([item["delta"] for item in result["incentives"]], [1, 1, 1, 1])
+
+    def test_multi_prover_matches_python_golden_receipt(self):
+        reports = [
+            ProofReport("a", "d", "proven", True, True),
+            ProofReport("b", "d", "proven", True, True),
+            ProofReport("c", "d", "proven", False, True),
+        ]
+
+        result = aggregate(reports)
+
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["status"], "proven")
+        self.assertEqual(result["independent_kernel_reports"], 2)
+        self.assertEqual(result["receipt"], "3d3dcc432341bae68287f2c33e87ee261acc3a890e544a2a6e5162a7af7cb7a1")
+
+    def test_groth16_native_gate_returns_malformed_before_backend_spawn(self):
+        result = verify_groth16({}, [], {})
+
+        self.assertFalse(result["verified"])
+        self.assertEqual(result["status"], "malformed")
+        self.assertIn("proof missing", result["reason"])
+
+    def test_equivocation_withholds_quorum_and_penalizes_only_equivocator(self):
+        peers = [BFTPeer(f"n{i}") for i in range(4)]
+        votes = [
+            BFTVote("n0", "p", "proven"),
+            BFTVote("n0", "p", "open"),
+            BFTVote("n1", "p", "proven"),
+            BFTVote("n2", "p", "proven"),
+            BFTVote("n3", "p", "proven"),
+        ]
+
+        result = decide(peers, votes)
+
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["equivocations"], ["n0"])
+        incentives = {item["node_id"]: item["delta"] for item in result["incentives"]}
+        self.assertEqual(incentives["n0"], -10)
+        self.assertEqual(incentives["n1"], 0)
+        self.assertEqual(incentives["n2"], 0)
+        self.assertEqual(incentives["n3"], 0)
+
+
+class NativeCrossShardTests(unittest.TestCase):
+    @unittest.skipUnless(
+        cross_shard_native_available(),
+        "Archon Kernel native cross-shard API is not loaded",
+    )
+    def test_cross_shard_commit_matches_python_reference(self):
+        from cross_shard import (
+            Shard,
+            _atomic_commit_reference,
+            atomic_commit,
+        )
+
+        reference_shards = {
+            "a": Shard("a", {"balance": 10}),
+            "b": Shard("b", {"balance": 20}),
+        }
+        native_shards = {
+            "a": Shard("a", {"balance": 10}),
+            "b": Shard("b", {"balance": 20}),
+        }
+        writes = {"a": {"balance": 7}, "b": {"balance": 23}}
+
+        expected = _atomic_commit_reference("tx-1", reference_shards, writes)
+        observed = atomic_commit("tx-1", native_shards, writes)
+
+        self.assertEqual(set(observed), set(expected))
+        for key in sorted(expected):
+            self.assertEqual(observed[key], expected[key], f"Universal Calculus mismatch in {key}")
+        for shard_id in reference_shards:
+            self.assertEqual(
+                native_shards[shard_id].snapshot(),
+                reference_shards[shard_id].snapshot(),
+            )
+            self.assertEqual(
+                native_shards[shard_id].prepared,
+                reference_shards[shard_id].prepared,
+            )
+
+    @unittest.skipUnless(
+        cross_shard_native_available(),
+        "Archon Kernel native cross-shard API is not loaded",
+    )
+    def test_cross_shard_failed_prepare_matches_python_reference(self):
+        from cross_shard import Shard, _atomic_commit_reference, atomic_commit
+
+        reference_shards = {
+            "a": Shard("a", {"balance": 10}),
+            "b": Shard("b", {}),
+        }
+        native_shards = {
+            "a": Shard("a", {"balance": 10}),
+            "b": Shard("b", {}),
+        }
+        writes = {"a": {"balance": 7}, "b": {"new_key": None}}
+
+        expected = _atomic_commit_reference("tx-2", reference_shards, writes)
+        observed = atomic_commit("tx-2", native_shards, writes)
+
+        self.maxDiff = None
+        self.assertEqual(observed, expected)
+        self.assertEqual(native_shards["a"].snapshot(), reference_shards["a"].snapshot())
+        self.assertEqual(native_shards["a"].prepared, reference_shards["a"].prepared)
+
+    @unittest.skipUnless(
+        cross_shard_native_available(),
+        "Archon Kernel native cross-shard API is not loaded",
+    )
+
+    def test_cross_shard_recovery_matches_python_reference(self):
+        from cross_shard import (
+            Shard,
+            _recover_in_doubt_reference,
+            recover_in_doubt,
+        )
+
+        reference_shards = {"a": Shard("a", {"balance": 10})}
+        native_shards = {"a": Shard("a", {"balance": 10})}
+        for shards in (reference_shards, native_shards):
+            shard = shards["a"]
+            shard.prepared["tx-3"] = {
+                "writes": {"balance": 9},
+                "digest": "prepared-digest",
+                "phase": "prepared",
+            }
+
+        expected = _recover_in_doubt_reference("tx-3", reference_shards, "commit")
+        observed = recover_in_doubt("tx-3", native_shards, "commit")
+
+        for key in expected:
+            self.assertEqual(observed[key], expected[key], f"native/Python mismatch in {key}")
+        self.assertEqual(native_shards["a"].snapshot(), reference_shards["a"].snapshot())
+        self.assertEqual(native_shards["a"].prepared, reference_shards["a"].prepared)
+
+
+@unittest.skipUnless(
+    native_available() and consensus_native_available(),
+    "Archon Kernel native consensus API is not loaded",
+)
+class NativeConsensusTests(unittest.TestCase):
+    def test_weighted_consensus_matches_python_reference(self):
+        from consensus import Peer, Vote, _reach_consensus_reference, reach_consensus
+
+        peers = [Peer("a"), Peer("b"), Peer("c")]
+        votes = [
+            Vote("a", "p", "derived"),
+            Vote("b", "p", "derived"),
+            Vote("c", "p", "open"),
+        ]
+        expected = _reach_consensus_reference(peers, votes, 2 / 3)
+        observed = reach_consensus(peers, votes, 2 / 3)
+        self.assertEqual(observed, expected)
+
+
+@unittest.skipUnless(
+    native_available() and ucalculus_native_available(),
+    "Archon Kernel native Universal Calculus API is not loaded",
+)
+class NativeUniversalCalculusTests(unittest.TestCase):
+    def test_native_parser_ir_and_lean_output_match_python_reference(self):
+        from ucalculus import _compile_text_reference, compile_text
+
+        source = """claim Stability:
+  given drive u >= dissipation gamma
+  given gamma >= continuity_floor
+  infer u >= continuity_floor
+  source: Harmonia Praestabilita
+  tag: physics, logic
+"""
+        expected = json.loads(json.dumps(_compile_text_reference(source)))
+        observed = compile_text(source)
+        for key in expected:
+            self.assertEqual(observed[key], expected[key], f"native/Python mismatch in {key}")
+
+
+@unittest.skipUnless(
+    native_available() and proof_search_native_available(),
+    "Archon Kernel native proof-search API is not loaded",
+)
+class NativeProofSearchTests(unittest.TestCase):
+    def test_direct_and_transitive_search_match_python_reference(self):
+        from proof_engine import _search_reference, search
+        from ucalculus import Claim, Premise
+
+        claim = Claim(
+            name="Stability",
+            premises=(
+                Premise("a >= b", "a ≥ b"),
+                Premise("b >= c", "b ≥ c"),
+            ),
+            conclusion="a >= c",
+            source=None,
+            status="open",
+            tags=(),
+        )
+        self.assertEqual(search(claim), _search_reference(claim))
+
+
+if __name__ == "__main__":
+    unittest.main()

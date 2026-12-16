@@ -1,0 +1,143 @@
+name: EMC Phase 1 — Archon Kernel Release Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "archon_kernel/**"
+      - "bft.py"
+      - "consensus.py"
+      - "ucalculus.py"
+      - "proof_engine.py"
+      - "archon_kernel_native.py"
+      - "tests/test_archon_native.py"
+      - ".github/workflows/emc-archon-kernel.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "archon_kernel/**"
+      - "bft.py"
+      - "archon_kernel_native.py"
+      - "tests/test_archon_native.py"
+      - ".github/workflows/emc-archon-kernel.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  archon-kernel:
+    name: Archon Kernel — fmt, clippy, tests, release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Prepare artifact and log directories
+        run: mkdir -p "$RUNNER_TEMP/archon-kernel/lib" "$RUNNER_TEMP/archon-kernel/logs"
+
+      - name: Check formatting
+        run: set -o pipefail && cargo fmt --manifest-path archon_kernel/Cargo.toml -- --check 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/fmt.log"
+
+      - name: Run Clippy with warnings denied
+        run: set -o pipefail && cargo clippy --locked --manifest-path archon_kernel/Cargo.toml --all-targets -- -D warnings 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/clippy.log"
+
+      - name: Run all Rust tests
+        run: set -o pipefail && cargo test --locked --manifest-path archon_kernel/Cargo.toml --all-targets 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/cargo-test.log"
+
+      - name: Build Archon Kernel release library artifacts
+        run: |
+          set -euo pipefail
+          cargo metadata --locked --manifest-path archon_kernel/Cargo.toml --no-deps --format-version 1 > "$RUNNER_TEMP/archon-kernel/cargo-metadata.json"
+          cargo build --locked --manifest-path archon_kernel/Cargo.toml --release --jobs 2 --message-format=json-render-diagnostics 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/cargo-build-release.log"
+          python3 - "$RUNNER_TEMP/archon-kernel/logs/cargo-build-release.log" "$RUNNER_TEMP/archon-kernel/lib" <<'PY'
+          import json
+          import shutil
+          import sys
+          from pathlib import Path
+
+          log_path, output_dir = Path(sys.argv[1]), Path(sys.argv[2])
+          output_dir.mkdir(parents=True, exist_ok=True)
+          copied = set()
+          for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
+              try:
+                  event = json.loads(line)
+              except json.JSONDecodeError:
+                  continue
+              if event.get("reason") != "compiler-artifact" or event.get("target", {}).get("name") != "archon_kernel":
+                  continue
+              for filename in event.get("filenames", []):
+                  artifact = Path(filename)
+                  if artifact.suffix in {".rlib", ".so", ".dylib", ".dll"} and artifact.is_file():
+                      shutil.copy2(artifact, output_dir / artifact.name)
+                      copied.add(artifact.name)
+          required = {"libarchon_kernel.rlib", "libarchon_kernel.so"}
+          missing = required - copied
+          if missing:
+              raise SystemExit(f"missing required release artifact(s): {sorted(missing)}; copied={sorted(copied)}")
+          print(f"Archived native artifacts: {', '.join(sorted(copied))}")
+          PY
+
+      - name: Compile and link the complete C ABI header
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/archon-kernel/abi-smoke.c" <<'C'
+          #include "archon_kernel.h"
+          typedef intptr_t (*json_fn)(const uint8_t *, size_t, uint8_t *, size_t);
+          int main(void) {
+              json_fn volatile exports[] = {
+                  archon_bft_decide_json,
+                  archon_multiprover_aggregate_json,
+                  archon_groth16_verify_json,
+                  archon_cross_shard_atomic_commit_json,
+                  archon_cross_shard_recover_json,
+                  archon_consensus_reach_json,
+                  archon_ucalculus_compile_json,
+                  archon_proof_search_json
+              };
+              return archon_kernel_abi_version() == 1 && exports[0] != 0 &&
+                  exports[1] != 0 && exports[2] != 0 && exports[3] != 0 &&
+                  exports[4] != 0 && exports[5] != 0 && exports[6] != 0 &&
+                  exports[7] != 0 ? 0 : 1;
+          }
+          C
+          cc -std=c11 -Wall -Wextra -Werror -I archon_kernel/include \
+            "$RUNNER_TEMP/archon-kernel/abi-smoke.c" \
+            -L "$RUNNER_TEMP/archon-kernel/lib" \
+            -Wl,-rpath,"$RUNNER_TEMP/archon-kernel/lib" \
+            -larchon_kernel -o "$RUNNER_TEMP/archon-kernel/abi-smoke"
+          "$RUNNER_TEMP/archon-kernel/abi-smoke"
+
+      - name: Verify Python native integrations against reference implementations
+        env:
+          ARCHON_KERNEL_LIBRARY: ${{ runner.temp }}/archon-kernel/lib/libarchon_kernel.so
+          PYTHONPATH: ${{ github.workspace }}
+        run: set -o pipefail && python3 tests/test_archon_native.py 2>&1 | tee "$RUNNER_TEMP/archon-kernel/logs/python-native-parity.log"
+
+      - name: Record toolchain versions and SHA-256 receipts
+        run: |
+          {
+            echo "commit=$GITHUB_SHA"
+            rustc --version
+            cargo --version
+            python3 --version
+          } > "$RUNNER_TEMP/archon-kernel/BUILD_MANIFEST.txt"
+          find "$RUNNER_TEMP/archon-kernel" -type f ! -name BUILD_MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum >> "$RUNNER_TEMP/archon-kernel/BUILD_MANIFEST.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archon-kernel-emc-phase1
+          path: ${{ runner.temp }}/archon-kernel/
+          if-no-files-found: error
+          retention-days: 14

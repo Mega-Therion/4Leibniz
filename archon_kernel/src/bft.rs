@@ -20,6 +20,10 @@
 use crate::epistemic::{Status, STATUSES};
 use crate::jsoncanon::{dumps_compact, sha256_hex, JVal};
 
+type VoteKey = (String, i64);
+type NodeVote = (VoteKey, BFTVote);
+type NodeVoteBucket = (String, Vec<NodeVote>);
+
 /// Mirrors `bft.BFTPeer`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BFTPeer {
@@ -168,7 +172,7 @@ pub fn decide(
     // One vote per node and proposal; duplicate/conflicting votes are
     // Byzantine evidence. Insertion order is preserved to mirror the
     // Python dicts (and therefore the `votes` list and proposal hash).
-    let mut by_node: Vec<(String, Vec<((String, i64), BFTVote)>)> = Vec::new();
+    let mut by_node: Vec<NodeVoteBucket> = Vec::new();
     let mut equivocations: Vec<String> = Vec::new();
     for vote in votes {
         if weight_of(&vote.node_id).is_none() || Status::from_name(&vote.status).is_none() {

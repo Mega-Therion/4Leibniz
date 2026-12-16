@@ -6,12 +6,22 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 import hashlib, json
 
+try:
+    from archon_kernel_native import decide_bft_native, native_available
+except ImportError:  # Source-only installs retain the Python reference path.
+    decide_bft_native = None
+
+    def native_available() -> bool:
+        return False
+
+
 @dataclass(frozen=True)
 class BFTPeer:
     node_id: str
     weight: int = 1
     reputation: int = 100
     faulty: bool = False
+
 
 @dataclass(frozen=True)
 class BFTVote:
@@ -21,19 +31,29 @@ class BFTVote:
     round: int = 0
     nonce: str = ""
 
+
 @dataclass(frozen=True)
 class Incentive:
     node_id: str
     delta: int
     reason: str
 
+
 STATUSES = ("open", "conjectured", "axiomatic", "derived", "proven")
+
 
 def _hash(v):
     return hashlib.sha256(json.dumps(v, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
+
 def decide(peers, votes, fault_tolerance=1, threshold=2/3):
     peers = tuple(peers); votes = tuple(votes)
+    # When the verified Rust cdylib is present, use the same algorithm compiled
+    # to native machine code. The Python implementation below remains the
+    # source-compatible fallback for environments without the shared library.
+    if decide_bft_native is not None and native_available():
+        return decide_bft_native(peers, votes, fault_tolerance, threshold)
+
     weights = {p.node_id: max(0, p.weight) for p in peers}
     total = sum(weights.values())
     # One vote per node and proposal; duplicate/conflicting votes are Byzantine evidence.

@@ -67,7 +67,7 @@ def parse(text: str) -> Claim:
             body = _normalize(line[6:])
             if not body:
                 raise SyntaxError("a given clause cannot be empty")
-            premises.append(Premise(text=body, normalized=body.replace(">=", " ≥ ").replace("->", " → ")))
+            premises.append(Premise(text=body, normalized=" ".join(body.replace(">=", " ≥ ").replace("->", " → ").split())))
         elif line.startswith("infer "):
             if conclusion is not None:
                 raise SyntaxError("a claim may have only one infer clause")
@@ -106,11 +106,22 @@ def emit_lean(ir: ArgumentIR) -> str:
             f"theorem {c.name}{' ' if assumptions else ''}{assumptions} : {c.conclusion} := by\n"
             f"  sorry\n")
 
-def compile_text(text: str) -> dict:
+def _compile_text_reference(text: str) -> dict:
     ir = compile_claim(parse(text))
     result = asdict(ir)
     result["lean"] = emit_lean(ir)
     return result
+
+def compile_text(text: str) -> dict:
+    """Use the Rust parser/IR compiler when its cdylib is loaded; otherwise Python."""
+    try:
+        from archon_kernel_native import compile_ucalculus_native, ucalculus_native_available
+    except ImportError:
+        return _compile_text_reference(text)
+    if not ucalculus_native_available():
+        return _compile_text_reference(text)
+    return compile_ucalculus_native(text)
+
 
 def main() -> None:
     import argparse

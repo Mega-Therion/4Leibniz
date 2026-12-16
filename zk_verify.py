@@ -2,6 +2,16 @@ from __future__ import annotations
 import json, subprocess, tempfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent
+
+try:
+    from archon_kernel_native import native_available, verify_groth16_native
+except ImportError:  # Source-only installs retain the Python reference path.
+    verify_groth16_native = None
+
+    def native_available() -> bool:
+        return False
+
+
 VKEY = ROOT / 'circuits' / 'verification_key.json'
 
 # B-04 bounds: a Groth16 proof/verification-key over the demo circuit is a few
@@ -28,6 +38,9 @@ def verify_groth16(proof: dict, public_signals: list, verification_key: dict | N
         key = json.loads(VKEY.read_text())
     if key is None:
         return {'verified': False, 'status': 'unavailable', 'reason': 'verification key is not installed'}
+
+    if verify_groth16_native is not None and native_available():
+        return verify_groth16_native(proof, public_signals, key, ROOT / 'circuits')
 
     shape_error = _validate_shape(proof, public_signals, key)
     if shape_error is not None:
