@@ -95,6 +95,16 @@ def _load_library():
                 library.archon_ucalculus_compile_json.restype = ctypes.c_ssize_t
             except AttributeError:
                 library.archon_ucalculus_compile_json = None
+            try:
+                library.archon_proof_search_json.argtypes = [
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                    ctypes.POINTER(ctypes.c_uint8),
+                    ctypes.c_size_t,
+                ]
+                library.archon_proof_search_json.restype = ctypes.c_ssize_t
+            except AttributeError:
+                library.archon_proof_search_json = None
             if library.archon_kernel_abi_version() != 1:
                 continue
             return library
@@ -372,3 +382,25 @@ def compile_ucalculus_native(text):
         "Universal Calculus compile",
     )
 
+
+def proof_search_native(claim):
+    """Run the native relational proof-search engine for a Universal Calculus claim."""
+    if _LIBRARY is None or getattr(_LIBRARY, "archon_proof_search_json", None) is None:
+        raise RuntimeError("Archon Kernel native proof-search API is unavailable")
+    claim_value = _mapping(
+        claim,
+        ("name", "premises", "conclusion", "source", "status", "tags"),
+    )
+    return _call_native_json(
+        _LIBRARY.archon_proof_search_json,
+        {"claim": claim_value},
+        "proof search",
+    )
+
+
+def proof_search_native_available() -> bool:
+    """Return whether the loaded cdylib exposes native relational proof search."""
+    return (
+        _LIBRARY is not None
+        and getattr(_LIBRARY, "archon_proof_search_json", None) is not None
+    )
