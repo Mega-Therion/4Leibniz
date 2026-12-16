@@ -84,12 +84,7 @@ def find(claim: Claim, max_bound: int = 3) -> Counterexample:
     result is always inconclusive and is never promoted to a proof.
     """
     if counterexample_native_available():
-        try:
-            result = find_counterexample_native(claim, max_bound)
-        except ValueError as exc:
-            if "native search work limit exceeded" in str(exc) or "search workload overflow" in str(exc):
-                return _find_reference(claim, max_bound)
-            raise
+        result = find_counterexample_native(claim, max_bound)
         return Counterexample(
             outcome=result["outcome"],
             model=result["model"],
