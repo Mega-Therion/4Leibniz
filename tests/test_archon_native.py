@@ -4,7 +4,12 @@ Run after building archon_kernel with ARCHON_KERNEL_LIBRARY set to the cdylib.
 """
 import unittest
 
-from archon_kernel_native import cross_shard_native_available, native_available
+from archon_kernel_native import (
+    consensus_native_available,
+    cross_shard_native_available,
+    native_available,
+    ucalculus_native_available,
+)
 from bft import BFTPeer, BFTVote, decide
 from multiprover import ProofReport, aggregate
 from zk_verify import verify_groth16
@@ -155,6 +160,46 @@ class NativeCrossShardTests(unittest.TestCase):
         self.assertEqual(observed, expected)
         self.assertEqual(native_shards["a"].snapshot(), reference_shards["a"].snapshot())
         self.assertEqual(native_shards["a"].prepared, reference_shards["a"].prepared)
+
+
+@unittest.skipUnless(
+    native_available() and consensus_native_available(),
+    "Archon Kernel native consensus API is not loaded",
+)
+class NativeConsensusTests(unittest.TestCase):
+    def test_weighted_consensus_matches_python_reference(self):
+        from consensus import Peer, Vote, _reach_consensus_reference, reach_consensus
+
+        peers = [Peer("a"), Peer("b"), Peer("c")]
+        votes = [
+            Vote("a", "p", "derived"),
+            Vote("b", "p", "derived"),
+            Vote("c", "p", "open"),
+        ]
+        expected = _reach_consensus_reference(peers, votes, 2 / 3)
+        observed = reach_consensus(peers, votes, 2 / 3)
+        self.assertEqual(observed, expected)
+
+
+@unittest.skipUnless(
+    native_available() and ucalculus_native_available(),
+    "Archon Kernel native Universal Calculus API is not loaded",
+)
+class NativeUniversalCalculusTests(unittest.TestCase):
+    def test_native_parser_ir_and_lean_output_match_python_reference(self):
+        from ucalculus import _compile_text_reference, compile_text
+
+        source = (
+            "claim Stability:\\n"
+            "  given drive u >= dissipation gamma\\n"
+            "  given gamma >= continuity_floor\\n"
+            "  infer u >= continuity_floor\\n"
+            "  source: Harmonia Praestabilita\\n"
+            "  tag: physics, logic\\n"
+        )
+        expected = _compile_text_reference(source)
+        observed = compile_text(source)
+        self.assertEqual(observed, expected)
 
 
 if __name__ == "__main__":
