@@ -194,8 +194,6 @@ pub unsafe extern "C" fn archon_bft_decide_json(
     payload.len() as isize
 }
 
-
-
 fn report_value(report: &ProofReport) -> Value {
     json!({
         "prover_id": report.prover_id,
