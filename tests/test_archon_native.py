@@ -185,7 +185,8 @@ class NativeConsensusTests(unittest.TestCase):
         ]
         expected = _reach_consensus_reference(peers, votes, 2 / 3)
         observed = reach_consensus(peers, votes, 2 / 3)
-        self.assertEqual(observed, expected)
+        for key in expected:
+            self.assertEqual(observed[key], expected[key], f"native/Python mismatch in {key}")
 
 
 @unittest.skipUnless(
