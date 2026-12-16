@@ -4,7 +4,7 @@ Run after building archon_kernel with ARCHON_KERNEL_LIBRARY set to the cdylib.
 """
 import unittest
 
-from archon_kernel_native import native_available
+from archon_kernel_native import cross_shard_native_available, native_available
 from bft import BFTPeer, BFTVote, decide
 from multiprover import ProofReport, aggregate
 from zk_verify import verify_groth16
@@ -73,8 +73,8 @@ if __name__ == "__main__":
 
 class NativeCrossShardTests(unittest.TestCase):
     @unittest.skipUnless(
-        native_available(),
-        "Archon Kernel cdylib is not loaded",
+        cross_shard_native_available(),
+        "Archon Kernel native cross-shard API is not loaded",
     )
     def test_cross_shard_commit_matches_python_reference(self):
         from cross_shard import (
