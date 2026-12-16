@@ -19,6 +19,7 @@ on:
       - "archon_kernel/**"
       - "bft.py"
       - "archon_kernel_native.py"
+      - "durable_log.py"
       - "tests/test_archon_native.py"
       - ".github/workflows/emc-archon-kernel.yml"
   workflow_dispatch: {}
