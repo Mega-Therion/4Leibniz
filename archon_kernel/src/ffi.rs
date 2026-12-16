@@ -614,9 +614,13 @@ fn process_ucalculus_request(input: &[u8]) -> Result<Vec<u8>, String> {
         .ok_or_else(|| "request must be a JSON object".to_string())?;
     let text = required_string(object, "text")?;
     let compiled = crate::ucalculus::compile_text(&text).map_err(|error| error.to_string())?;
-    let ir = serde_json::to_value(&compiled.ir)
+    let mut result = serde_json::to_value(&compiled.ir)
         .map_err(|error| format!("could not serialize Universal Calculus IR: {error}"))?;
-    serde_json::to_vec(&json!({"ir": ir, "lean": compiled.lean}))
+    let object = result
+        .as_object_mut()
+        .ok_or_else(|| "Universal Calculus IR did not serialize to an object".to_string())?;
+    object.insert("lean".into(), Value::String(compiled.lean));
+    serde_json::to_vec(&result)
         .map_err(|error| format!("could not serialize Universal Calculus result: {error}"))
 }
 
@@ -749,7 +753,7 @@ mod tests {
         });
         let bytes = process_ucalculus_request(&serde_json::to_vec(&request).unwrap()).unwrap();
         let response: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(response["ir"]["claim"]["name"], "Stability");
+        assert_eq!(response["claim"]["name"], "Stability");
         assert!(response["lean"].as_str().unwrap().contains("UNVERIFIED PROOF OBLIGATION"));
         assert!(response["lean"].as_str().unwrap().contains("sorry"));
     }
