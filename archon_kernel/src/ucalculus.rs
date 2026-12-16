@@ -153,9 +153,7 @@ pub fn parse(text: &str) -> Result<Claim, SyntaxError> {
             });
         } else if let Some(body) = line.strip_prefix("infer ") {
             if conclusion.is_some() {
-                return Err(SyntaxError(
-                    "a claim may have only one infer clause".into(),
-                ));
+                return Err(SyntaxError("a claim may have only one infer clause".into()));
             }
             conclusion = Some(normalize(body));
         } else if let Some(body) = line.strip_prefix("source:") {
@@ -200,8 +198,11 @@ pub fn compile_claim(claim: Claim) -> Result<ArgumentIr, SyntaxError> {
     let value = serde_json::to_value(&claim)
         .map_err(|error| SyntaxError(format!("claim serialization failed: {error}")))?;
     let fingerprint = sha256_hex(&python_default_json(&value));
-    let mut proof_obligations: Vec<String> =
-        claim.premises.iter().map(|premise| premise.text.clone()).collect();
+    let mut proof_obligations: Vec<String> = claim
+        .premises
+        .iter()
+        .map(|premise| premise.text.clone())
+        .collect();
     proof_obligations.push(claim.conclusion.clone());
 
     Ok(ArgumentIr {
