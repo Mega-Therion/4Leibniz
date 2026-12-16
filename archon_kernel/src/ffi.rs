@@ -12,10 +12,7 @@ use std::slice;
 const MAX_REQUEST_BYTES: usize = 1_048_576;
 const MAX_OUTPUT_BYTES: usize = 4_194_304;
 
-fn required_string(
-    object: &serde_json::Map<String, Value>,
-    key: &str,
-) -> Result<String, String> {
+fn required_string(object: &serde_json::Map<String, Value>, key: &str) -> Result<String, String> {
     object
         .get(key)
         .and_then(Value::as_str)
@@ -223,8 +220,7 @@ mod tests {
 
     #[test]
     fn malformed_bft_request_is_rejected_as_json_error() {
-        let error =
-            process_bft_request(br#"{"peers": "not-an-array", "votes": []}"#).unwrap_err();
+        let error = process_bft_request(br#"{"peers": "not-an-array", "votes": []}"#).unwrap_err();
         assert!(error.contains("peers"));
     }
 }
