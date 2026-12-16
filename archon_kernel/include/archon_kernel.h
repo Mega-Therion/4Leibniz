@@ -67,6 +67,14 @@ intptr_t archon_bft_decide_json(
     size_t output_capacity
 );
 
+/* Bounded integer-model counterexample search; no-witness is not proof. */
+intptr_t archon_counterexample_find_json(
+    const uint8_t *input,
+    size_t input_len,
+    uint8_t *output,
+    size_t output_capacity
+);
+
 /* Native ordered hash-chain log: append, recover, or snapshot. */
 intptr_t archon_durable_log_json(
     const uint8_t *input,
