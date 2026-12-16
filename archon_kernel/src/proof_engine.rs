@@ -70,7 +70,8 @@ pub fn search(claim: &Claim) -> ProofSearchResult {
             claim: claim.conclusion.clone(),
             steps: Vec::new(),
             remaining_obligations: Vec::new(),
-            explanation: "The proof search engine currently supports ordered and equality relations.".into(),
+            explanation:
+                "The proof search engine currently supports ordered and equality relations.".into(),
         };
     };
 
@@ -130,7 +131,8 @@ pub fn search(claim: &Claim) -> ProofSearchResult {
                             ],
                         }],
                         remaining_obligations: Vec::new(),
-                        explanation: "The conclusion follows by transitivity of the declared order.".into(),
+                        explanation:
+                            "The conclusion follows by transitivity of the declared order.".into(),
                     };
                 }
             }
@@ -142,7 +144,8 @@ pub fn search(claim: &Claim) -> ProofSearchResult {
         claim: claim.conclusion.clone(),
         steps: Vec::new(),
         remaining_obligations: vec![claim.conclusion.clone()],
-        explanation: "No supported proof rule closed the conclusion from the declared premises.".into(),
+        explanation: "No supported proof rule closed the conclusion from the declared premises."
+            .into(),
     }
 }
 
@@ -192,10 +195,7 @@ mod tests {
         let result = search(&claim(&["a >= b", "b >= c"], "a >= c"));
         assert_eq!(result.outcome, "proved");
         assert_eq!(result.steps[0].rule, "transitivity");
-        assert_eq!(
-            result.steps[0].from_premises,
-            vec!["a >= b", "b >= c"]
-        );
+        assert_eq!(result.steps[0].from_premises, vec!["a >= b", "b >= c"]);
     }
 
     #[test]
