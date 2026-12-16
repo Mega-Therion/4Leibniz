@@ -118,7 +118,7 @@ pub fn search(claim: &Claim) -> ProofSearchResult {
 
         for (a, b, premise_one) in &edges {
             for (b_two, c, premise_two) in &edges {
-                if b == b_two && *a == target.left && *c == target.right {
+                if b == b_two && *a == target.left.as_str() && *c == target.right.as_str() {
                     return ProofSearchResult {
                         outcome: "proved".into(),
                         claim: claim.conclusion.clone(),
