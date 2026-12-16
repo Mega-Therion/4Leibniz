@@ -460,7 +460,6 @@ mod tests {
     }
 }
 
-
 fn process_cross_shard_atomic_request(input: &[u8]) -> Result<Vec<u8>, String> {
     let request: Value =
         serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
@@ -547,7 +546,9 @@ pub unsafe extern "C" fn archon_cross_shard_recover_json(
     }));
     let payload = match result {
         Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
-        Ok(Ok(_)) => error_payload("cross-shard recovery response exceeds the native ABI output bound"),
+        Ok(Ok(_)) => {
+            error_payload("cross-shard recovery response exceeds the native ABI output bound")
+        }
         Ok(Err(error)) => error_payload(&error),
         Err(_) => error_payload("panic contained at the native ABI boundary"),
     };
