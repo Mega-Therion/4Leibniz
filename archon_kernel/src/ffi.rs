@@ -491,7 +491,6 @@ pub unsafe extern "C" fn archon_cross_shard_recover_json(
     payload.len() as isize
 }
 
-
 fn process_consensus_request(input: &[u8]) -> Result<Vec<u8>, String> {
     let request: Value =
         serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
@@ -654,7 +653,9 @@ pub unsafe extern "C" fn archon_ucalculus_compile_json(
     }));
     let payload = match result {
         Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
-        Ok(Ok(_)) => error_payload("Universal Calculus response exceeds the native ABI output bound"),
+        Ok(Ok(_)) => {
+            error_payload("Universal Calculus response exceeds the native ABI output bound")
+        },
         Ok(Err(error)) => error_payload(&error),
         Err(_) => error_payload("panic contained at the native ABI boundary"),
     };
@@ -666,7 +667,6 @@ pub unsafe extern "C" fn archon_ucalculus_compile_json(
     payload.len() as isize
 }
 
-
 fn process_proof_search_request(input: &[u8]) -> Result<Vec<u8>, String> {
     let request: Value =
         serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
@@ -677,8 +677,8 @@ fn process_proof_search_request(input: &[u8]) -> Result<Vec<u8>, String> {
         .get("claim")
         .cloned()
         .ok_or_else(|| "field 'claim' is required".to_string())?;
-    let claim: crate::ucalculus::Claim = serde_json::from_value(claim_value)
-        .map_err(|error| format!("invalid claim: {error}"))?;
+    let claim: crate::ucalculus::Claim =
+        serde_json::from_value(claim_value).map_err(|error| format!("invalid claim: {error}"))?;
     let result = crate::proof_engine::search(&claim);
     serde_json::to_vec(&result)
         .map_err(|error| format!("could not serialize proof-search result: {error}"))
@@ -841,5 +841,4 @@ mod tests {
         assert_eq!(response["steps"][0]["rule"], "direct");
         assert_eq!(response["steps"][0]["from_premises"], json!(["x >= y"]));
     }
-
 }
