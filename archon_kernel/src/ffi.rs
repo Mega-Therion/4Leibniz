@@ -12,37 +12,64 @@ use std::slice;
 const MAX_REQUEST_BYTES: usize = 1_048_576;
 const MAX_OUTPUT_BYTES: usize = 4_194_304;
 
-fn required_string(object: &serde_json::Map<String, Value>, key: &str) -> Result<String, String> {
-    object.get(key).and_then(Value::as_str).map(str::to_owned)
+fn required_string(
+    object: &serde_json::Map<String, Value>,
+    key: &str,
+) -> Result<String, String> {
+    object
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .ok_or_else(|| format!("field '{key}' must be a string"))
 }
 
-fn optional_i64(object: &serde_json::Map<String, Value>, key: &str, default: i64) -> Result<i64, String> {
+fn optional_i64(
+    object: &serde_json::Map<String, Value>,
+    key: &str,
+    default: i64,
+) -> Result<i64, String> {
     match object.get(key) {
         None => Ok(default),
-        Some(value) => value.as_i64().ok_or_else(|| format!("field '{key}' must be an integer")),
+        Some(value) => value
+            .as_i64()
+            .ok_or_else(|| format!("field '{key}' must be an integer")),
     }
 }
 
-fn optional_bool(object: &serde_json::Map<String, Value>, key: &str, default: bool) -> Result<bool, String> {
+fn optional_bool(
+    object: &serde_json::Map<String, Value>,
+    key: &str,
+    default: bool,
+) -> Result<bool, String> {
     match object.get(key) {
         None => Ok(default),
-        Some(value) => value.as_bool().ok_or_else(|| format!("field '{key}' must be a boolean")),
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| format!("field '{key}' must be a boolean")),
     }
 }
 
 fn process_bft_request(input: &[u8]) -> Result<Vec<u8>, String> {
-    let request: Value = serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
-    let object = request.as_object().ok_or_else(|| "request must be a JSON object".to_string())?;
+    let request: Value =
+        serde_json::from_slice(input).map_err(|error| format!("invalid JSON: {error}"))?;
+    let object = request
+        .as_object()
+        .ok_or_else(|| "request must be a JSON object".to_string())?;
 
-    let peer_values = object.get("peers").and_then(Value::as_array)
+    let peer_values = object
+        .get("peers")
+        .and_then(Value::as_array)
         .ok_or_else(|| "field 'peers' must be an array".to_string())?;
-    let vote_values = object.get("votes").and_then(Value::as_array)
+    let vote_values = object
+        .get("votes")
+        .and_then(Value::as_array)
         .ok_or_else(|| "field 'votes' must be an array".to_string())?;
 
     let mut peers = Vec::with_capacity(peer_values.len());
     for (index, value) in peer_values.iter().enumerate() {
-        let peer = value.as_object().ok_or_else(|| format!("peers[{index}] must be an object"))?;
+        let peer = value
+            .as_object()
+            .ok_or_else(|| format!("peers[{index}] must be an object"))?;
         peers.push(BFTPeer {
             node_id: required_string(peer, "node_id")?,
             weight: optional_i64(peer, "weight", 1)?,
@@ -53,7 +80,9 @@ fn process_bft_request(input: &[u8]) -> Result<Vec<u8>, String> {
 
     let mut votes = Vec::with_capacity(vote_values.len());
     for (index, value) in vote_values.iter().enumerate() {
-        let vote = value.as_object().ok_or_else(|| format!("votes[{index}] must be an object"))?;
+        let vote = value
+            .as_object()
+            .ok_or_else(|| format!("votes[{index}] must be an object"))?;
         votes.push(BFTVote {
             node_id: required_string(vote, "node_id")?,
             proposal_hash: required_string(vote, "proposal_hash")?,
@@ -61,7 +90,10 @@ fn process_bft_request(input: &[u8]) -> Result<Vec<u8>, String> {
             round: optional_i64(vote, "round", 0)?,
             nonce: match vote.get("nonce") {
                 None => String::new(),
-                Some(value) => value.as_str().ok_or_else(|| format!("votes[{index}].nonce must be a string"))?.to_owned(),
+                Some(value) => value
+                    .as_str()
+                    .ok_or_else(|| format!("votes[{index}].nonce must be a string"))?
+                    .to_owned(),
             },
         });
     }
@@ -69,7 +101,9 @@ fn process_bft_request(input: &[u8]) -> Result<Vec<u8>, String> {
     let fault_tolerance = optional_i64(object, "fault_tolerance", 1)?;
     let threshold = match object.get("threshold") {
         None => 2.0 / 3.0,
-        Some(value) => value.as_f64().ok_or_else(|| "field 'threshold' must be numeric".to_string())?,
+        Some(value) => value
+            .as_f64()
+            .ok_or_else(|| "field 'threshold' must be numeric".to_string())?,
     };
 
     let decision = decide(&peers, &votes, fault_tolerance, threshold);
@@ -178,15 +212,19 @@ mod tests {
         let request = json!({"peers": peers, "votes": votes});
         let bytes = process_bft_request(&serde_json::to_vec(&request).unwrap()).unwrap();
         let response: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(response["proposal_hash"], "7dd7aa715f08d4751f67f18d546835edbc34babbc5322810d329a0a2fbabe8da");
-        assert_eq!(response["accepted"], true);
+        assert_eq!(
+            response["proposal_hash"],
+            "7dd7aa715f08d4751f67f18d546835edbc34babbc5322810d329a0a2fbabe8da"
+        );
+        assert!(response["accepted"].as_bool().unwrap());
         assert_eq!(response["status"], "proven");
         assert_eq!(response["quorum_weight"], 4);
     }
 
     #[test]
     fn malformed_bft_request_is_rejected_as_json_error() {
-        let error = process_bft_request(br#"{"peers": "not-an-array", "votes": []}"#).unwrap_err();
+        let error =
+            process_bft_request(br#"{"peers": "not-an-array", "votes": []}"#).unwrap_err();
         assert!(error.contains("peers"));
     }
 }
