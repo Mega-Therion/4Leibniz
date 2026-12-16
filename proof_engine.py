@@ -27,7 +27,7 @@ def _relation(text: str):
     match = re.fullmatch(r"(.+?)\s*(>=|<=|=|>|<)\s*(.+)", text)
     return tuple(part.strip() for part in match.groups()) if match else None
 
-def search(claim: Claim) -> ProofSearchResult:
+def _search_reference(claim: Claim) -> ProofSearchResult:
     target = _relation(claim.conclusion)
     if target is None:
         return ProofSearchResult("under-specified", claim.conclusion,
@@ -51,6 +51,31 @@ def search(claim: Claim) -> ProofSearchResult:
     return ProofSearchResult("open", claim.conclusion,
         remaining_obligations=(claim.conclusion,),
         explanation="No supported proof rule closed the conclusion from the declared premises.")
+
+def search(claim: Claim) -> ProofSearchResult:
+    """Use the Rust relational search engine when its cdylib is loaded."""
+    try:
+        from archon_kernel_native import proof_search_native, proof_search_native_available
+    except ImportError:
+        return _search_reference(claim)
+    if not proof_search_native_available():
+        return _search_reference(claim)
+    result = proof_search_native(claim)
+    return ProofSearchResult(
+        outcome=result["outcome"],
+        claim=result["claim"],
+        steps=tuple(
+            ProofStep(
+                rule=step["rule"],
+                conclusion=step["conclusion"],
+                from_premises=tuple(step["from_premises"]),
+            )
+            for step in result["steps"]
+        ),
+        remaining_obligations=tuple(result["remaining_obligations"]),
+        explanation=result["explanation"],
+    )
+
 
 @dataclass(frozen=True)
 class SemanticPatch:
