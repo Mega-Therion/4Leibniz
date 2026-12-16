@@ -161,11 +161,7 @@ mod tests {
 
     #[test]
     fn weighted_consensus_preserves_vote_order_and_dissent() {
-        let peers = vec![
-            Peer::new("a"),
-            Peer::new("b"),
-            Peer::new("c"),
-        ];
+        let peers = vec![Peer::new("a"), Peer::new("b"), Peer::new("c")];
         let votes = vec![
             Vote::new("a", "proposal-1", "derived"),
             Vote::new("b", "proposal-1", "derived"),
@@ -186,14 +182,19 @@ mod tests {
     #[test]
     fn duplicate_peer_ids_use_the_last_weight() {
         let peers = vec![
-            Peer { node_id: "a".into(), weight: 4, capabilities: vec![] },
-            Peer { node_id: "a".into(), weight: 1, capabilities: vec![] },
+            Peer {
+                node_id: "a".into(),
+                weight: 4,
+                capabilities: vec![],
+            },
+            Peer {
+                node_id: "a".into(),
+                weight: 1,
+                capabilities: vec![],
+            },
             Peer::new("b"),
         ];
-        let votes = vec![
-            Vote::new("a", "p", "proven"),
-            Vote::new("b", "p", "open"),
-        ];
+        let votes = vec![Vote::new("a", "p", "proven"), Vote::new("b", "p", "open")];
         let result = reach_consensus(&peers, &votes, 0.5);
         assert_eq!(result.total_weight, 2);
         assert_eq!(result.quorum_weight, 1);
