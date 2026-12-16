@@ -33,6 +33,7 @@ pub mod durable_log;
 pub mod epistemic;
 pub mod jsoncanon;
 pub mod multiprover;
+pub mod proof_engine;
 pub mod ucalculus;
 pub mod zk_verify;
 
