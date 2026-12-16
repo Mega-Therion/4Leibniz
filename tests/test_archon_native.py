@@ -67,10 +67,6 @@ class NativeBFTTests(unittest.TestCase):
         self.assertEqual(incentives["n3"], 0)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class NativeCrossShardTests(unittest.TestCase):
     @unittest.skipUnless(
         cross_shard_native_available(),
@@ -159,3 +155,7 @@ class NativeCrossShardTests(unittest.TestCase):
         self.assertEqual(observed, expected)
         self.assertEqual(native_shards["a"].snapshot(), reference_shards["a"].snapshot())
         self.assertEqual(native_shards["a"].prepared, reference_shards["a"].prepared)
+
+
+if __name__ == "__main__":
+    unittest.main()
