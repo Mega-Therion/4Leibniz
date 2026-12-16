@@ -655,7 +655,7 @@ pub unsafe extern "C" fn archon_ucalculus_compile_json(
         Ok(Ok(bytes)) if bytes.len() <= MAX_OUTPUT_BYTES => bytes,
         Ok(Ok(_)) => {
             error_payload("Universal Calculus response exceeds the native ABI output bound")
-        },
+        }
         Ok(Err(error)) => error_payload(&error),
         Err(_) => error_payload("panic contained at the native ABI boundary"),
     };
