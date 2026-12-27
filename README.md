@@ -5,7 +5,7 @@
 
 [![Lean 4 Verification](https://github.com/Mega-Therion/4Leibniz/actions/workflows/verify.yml/badge.svg)](https://github.com/Mega-Therion/4Leibniz/actions/workflows/verify.yml)
 [![Lean 4: zero sorry](https://img.shields.io/badge/Lean_4-zero--sorry-brightgreen.svg)](scripts/check_sorries.py)
-[![Playground](https://img.shields.io/badge/site-four--leibniz.vercel.app-0070f3)](https://four-leibniz.vercel.app)
+[![Site](https://img.shields.io/badge/site-4leibniz--web.vercel.app-0070f3)](https://4leibniz-web.vercel.app)
 
 <p align="left">
   <a href="https://huggingface.co/datasets/ChyRho/4leibniz"><img src="https://img.shields.io/badge/Hugging%20Face-ChyRho%2F4leibniz-FFD21E?style=flat-square&logo=huggingface&logoColor=black" alt="Hugging Face Dataset"></a>
