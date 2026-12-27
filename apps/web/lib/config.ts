@@ -17,7 +17,7 @@ export const env = {
   retrievalLimit: num(process.env.RETRIEVAL_LIMIT, 6),
   workScopeLimit: num(process.env.WORK_SCOPE_LIMIT, 4),
   ingestSecret: process.env.INGEST_SECRET ?? '',
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://4leibniz.vercel.app',
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://4leibniz-web.vercel.app',
 } as const;
 
 export function isRetrievalConfigured(): boolean {
