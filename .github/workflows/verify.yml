@@ -5,7 +5,7 @@ on:
   pull_request:
 jobs:
   lean:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,7 +59,7 @@ jobs:
           if-no-files-found: warn
 
   machine:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -100,7 +100,7 @@ jobs:
     # docgen-action supports lakefile.lean, or if this project moves to
     # lakefile.toml for its own reasons.
     if: false
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - uses: leanprover/lean-action@v1
@@ -117,7 +117,7 @@ jobs:
     # Builds and probes in CI (free on this public repo), emits an UNSIGNED record.
     # The record is signed later, locally, with scripts/vkernel/countersign.py: the key never enters CI.
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - uses: leanprover/lean-action@v1
@@ -144,7 +144,7 @@ jobs:
 
   independent-kernel:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - uses: leanprover/lean-action@v1
