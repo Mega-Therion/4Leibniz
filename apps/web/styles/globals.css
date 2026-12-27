@@ -249,3 +249,408 @@
     transform: none !important;
   }
 }
+
+/* === HERO03: 4Leibniz Formal Identity Showcase === */
+.hero03-section {
+  position: relative;
+  overflow-x: clip;
+  padding: 20px 0 36px;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+@media (min-width: 1024px) {
+  .hero03-section {
+    padding: 48px 0 56px;
+  }
+}
+
+.hero03-container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 18px;
+}
+
+@media (min-width: 640px) {
+  .hero03-container {
+    padding: 0 24px;
+  }
+}
+
+.hero03-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .hero03-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+    gap: 48px;
+  }
+}
+
+.hero03-copy {
+  min-width: 0;
+}
+
+.hero03-eyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.hero03-seal-placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 169, 74, 0.34);
+  background: rgba(19, 24, 38, 0.78);
+  color: var(--gold-1);
+  flex-shrink: 0;
+}
+
+.hero03-title {
+  margin: 14px 0 0;
+  font-size: clamp(2.15rem, 5.4vw, 4.25rem);
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  color: var(--text-1);
+}
+
+@media (min-width: 1024px) {
+  .hero03-title {
+    margin-top: 20px;
+  }
+}
+
+.hero03-gold-italic {
+  color: var(--gold-1);
+  font-style: italic;
+}
+
+.hero03-lead {
+  margin: 14px 0 0;
+  max-width: 34rem;
+  font-size: 0.98rem;
+  line-height: 1.62;
+  color: var(--text-2);
+}
+
+@media (min-width: 1024px) {
+  .hero03-lead {
+    margin-top: 20px;
+    font-size: 1.05rem;
+  }
+}
+
+.hero03-actions {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+@media (min-width: 1024px) {
+  .hero03-actions {
+    margin-top: 28px;
+    gap: 12px 16px;
+  }
+}
+
+.hero03-actions .btn-gold,
+.hero03-actions .btn-ghost {
+  text-decoration: none;
+}
+
+.hero03-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--gold-2);
+  text-decoration: underline;
+  text-decoration-color: rgba(181, 141, 62, 0.55);
+  text-underline-offset: 4px;
+  padding: 6px 4px;
+  transition: color 160ms ease;
+}
+
+.hero03-text-link:hover {
+  color: var(--gold-1);
+}
+
+.hero03-stats {
+  margin: 22px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--border-1);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+@media (min-width: 1024px) {
+  .hero03-stats {
+    margin-top: 34px;
+    padding-top: 22px;
+    gap: 18px 24px;
+  }
+}
+
+.hero03-stats dt {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+}
+
+@media (min-width: 640px) {
+  .hero03-stats dt {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+  }
+}
+
+.hero03-stat-val {
+  margin: 4px 0 0;
+  font-size: clamp(1.45rem, 3.6vw, 1.95rem);
+  line-height: 1.1;
+  color: var(--text-1);
+}
+
+/* Right column: museum-grade formal equation + geometry plate */
+.hero03-plate {
+  min-width: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(16, 21, 34, 0.9) 0%,
+    rgba(11, 14, 22, 0.94) 100%
+  );
+  border: 1px solid rgba(212, 169, 74, 0.26);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+}
+
+.hero03-plate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-1);
+  background: rgba(8, 9, 13, 0.58);
+}
+
+.hero03-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+.hero03-badge-proved {
+  border: 1px solid rgba(212, 169, 74, 0.4);
+  background: rgba(212, 169, 74, 0.08);
+  color: var(--gold-1);
+}
+
+.hero03-badge-conditional {
+  border: 1px solid rgba(165, 158, 255, 0.4);
+  background: rgba(124, 114, 255, 0.12);
+  color: #cdc8ff;
+}
+
+.hero03-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.hero03-dot-gold {
+  background: var(--gold-1);
+}
+
+.hero03-anchor {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.hero03-figure {
+  margin: 0;
+  padding: 14px 16px 16px;
+}
+
+.hero03-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 256px;
+}
+
+.hero03-orbit-ring {
+  animation: hero03Orbit 140s linear infinite;
+}
+
+@keyframes hero03Orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hero03-equation-block {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-1);
+}
+
+.hero03-equation-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--gold-2);
+}
+
+.hero03-math {
+  margin: 8px 0 0;
+  font-family: var(--font-display), Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.15rem, 3.8vw, 1.56rem);
+  line-height: 1.35;
+  color: var(--text-1);
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.hero03-math var {
+  font-style: italic;
+  color: var(--gold-1);
+}
+
+.hero03-math-op {
+  font-style: normal;
+  color: var(--text-1);
+}
+
+.hero03-math-fn {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8em;
+  color: #cdc8ff;
+}
+
+.hero03-math-eq {
+  display: inline-block;
+  margin: 0 0.35em;
+  color: var(--gold-1);
+}
+
+.hero03-math sub,
+.hero03-math sup {
+  font-size: 0.68em;
+  line-height: 0;
+}
+
+.hero03-math-cond {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.hero03-math-cond code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--text-1);
+  background: rgba(212, 169, 74, 0.08);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.hero03-ledger {
+  border-top: 1px solid var(--border-1);
+  background: rgba(8, 9, 13, 0.42);
+}
+
+.hero03-ledger-row {
+  padding: 11px 16px;
+}
+
+.hero03-ledger-row + .hero03-ledger-row {
+  border-top: 1px solid rgba(212, 169, 74, 0.1);
+}
+
+.hero03-ledger-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.hero03-ledger-mod {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.hero03-ledger-eq {
+  margin: 5px 0 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(0.95rem, 3.1vw, 1.08rem);
+  line-height: 1.4;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.hero03-ledger-eq var {
+  font-style: italic;
+  color: var(--gold-1);
+}
+
+.hero03-plate-foot {
+  padding: 11px 16px;
+  border-top: 1px solid var(--border-1);
+  background: rgba(8, 9, 13, 0.58);
+}
+
+.hero03-plate-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--gold-1);
+  text-decoration: none;
+}
+
+.hero03-plate-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero03-orbit-ring {
+    animation: none !important;
+  }
+}
