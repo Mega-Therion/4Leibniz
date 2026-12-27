@@ -18,6 +18,7 @@ export default async function ConceptsPage() {
     <SectionFrame
       eyebrow="Dossier · Concepts"
       title="The glossary."
+      headingAs="h1"
       description="Editorial definitions, cross-linked across concepts and works. The guide reads this layer as background — never as quotation."
       className="pt-s12"
     >

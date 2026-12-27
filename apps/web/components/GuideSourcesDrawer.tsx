@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { SourceCard } from '@/components/SourceCard';
 import type { GuideSource } from '@/lib/types';
 
@@ -13,6 +13,7 @@ export function GuideSourcesDrawer({
   sources: GuideSource[];
 }) {
   const [open, setOpen] = useState(false);
+  const drawerId = useId();
   if (sources.length === 0) return null;
 
   return (
@@ -21,6 +22,7 @@ export function GuideSourcesDrawer({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        aria-controls={drawerId}
         className="chip chip-gold transition-colors hover:border-gold1"
       >
         <svg
@@ -36,7 +38,7 @@ export function GuideSourcesDrawer({
         {sources.length} {sources.length === 1 ? 'source' : 'sources'}
       </button>
       {open && (
-        <ul className="mt-s3 grid gap-2 sm:grid-cols-2" aria-label="Sources">
+        <ul id={drawerId} className="mt-s3 grid gap-2 sm:grid-cols-2" aria-label="Sources">
           {sources.map((source, i) => (
             <SourceCard key={`${source.title}-${i}`} source={source} index={i} />
           ))}

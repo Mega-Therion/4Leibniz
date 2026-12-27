@@ -15,6 +15,7 @@ export default function AboutPage() {
       <SectionFrame
         eyebrow="About"
         title="A digital monument, built like an instrument."
+        headingAs="h1"
         description="4Leibniz is a public scholarly archive and AI-guided reading environment for the works of Leibniz. It is not a chatbot wrapped in branding: the guide answers from retrieved evidence, the archive is citation-aware down to the section anchor, and the editorial method is on display."
         className="pt-s12"
       >
@@ -34,7 +35,7 @@ export default function AboutPage() {
             },
           ].map((item) => (
             <div key={item.k} className="panel p-s6">
-              <h3 className="serif-heading text-xl text-gold1">{item.k}</h3>
+              <h2 className="serif-heading text-xl text-gold1">{item.k}</h2>
               <p className="mt-s3 text-sm leading-relaxed text-text2">{item.v}</p>
             </div>
           ))}

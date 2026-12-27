@@ -86,12 +86,9 @@ export default async function WorkPage({ params }: PageProps) {
 
         <div className="min-w-0">
           <ReaderContent work={work} />
-          <nav
-            aria-label="Sections mobile"
-            className="mt-s8 border-t border-line1 pt-s6 lg:hidden"
-          >
+          <div className="mt-s8 border-t border-line1 pt-s6 lg:hidden">
             <ReaderSectionNav sections={work.sections} workSlug={work.slug} />
-          </nav>
+          </div>
         </div>
 
         <WorkMetadataPanel

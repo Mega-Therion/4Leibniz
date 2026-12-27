@@ -9,7 +9,16 @@ const STATUS_LABEL: Record<string, string> = {
   'in-progress': 'In progress',
 };
 
-export function WorkCard({ work, themes }: { work: ArchiveWork; themes: Map<string, string> }) {
+export function WorkCard({
+  work,
+  themes,
+  headingAs = 'h3',
+}: {
+  work: ArchiveWork;
+  themes: Map<string, string>;
+  headingAs?: 'h2' | 'h3';
+}) {
+  const Heading = headingAs;
   return (
     <Link
       href={`/works/${work.slug}`}
@@ -18,9 +27,9 @@ export function WorkCard({ work, themes }: { work: ArchiveWork; themes: Map<stri
       <div className="flex items-start justify-between gap-s4">
         <div>
           <p className="label">{work.dateLabel}</p>
-          <h3 className="serif-heading mt-s2 text-2xl text-text1 group-hover:text-gold1">
+          <Heading className="serif-heading mt-s2 text-2xl text-text1 group-hover:text-gold1">
             {work.title}
-          </h3>
+          </Heading>
           {work.altTitle && (
             <p className="mt-1 text-sm italic text-text3">{work.altTitle}</p>
           )}

@@ -41,7 +41,7 @@ export function ConceptGrid({ concepts }: { concepts: Concept[] }) {
             id={concept.slug}
             className="panel flex flex-col gap-s3 p-s6 scroll-mt-28"
           >
-            <h3 className="serif-heading text-2xl text-text1">{concept.term}</h3>
+            <h2 className="serif-heading text-2xl text-text1">{concept.term}</h2>
             <p className="text-sm italic text-gold1">{concept.short}</p>
             <p className="text-sm leading-relaxed text-text2">{concept.definition}</p>
 

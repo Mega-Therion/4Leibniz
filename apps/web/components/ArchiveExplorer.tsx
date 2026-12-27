@@ -165,7 +165,7 @@ export function ArchiveExplorer({
       ) : view === 'cards' ? (
         <div className="mt-s6 grid gap-s6 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((w) => (
-            <WorkCard key={w.slug} work={w} themes={themeLabels} />
+            <WorkCard key={w.slug} work={w} themes={themeLabels} headingAs="h2" />
           ))}
         </div>
       ) : (

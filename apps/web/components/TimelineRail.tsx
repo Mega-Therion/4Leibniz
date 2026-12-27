@@ -32,7 +32,7 @@ export function TimelineRail({ events }: { events: TimelineEvent[] }) {
                 <span className="font-mono text-sm text-gold1">{event.dateLabel}</span>
                 <span className="chip !py-0.5 !text-[10px]">{meta.label}</span>
               </div>
-              <h3 className="serif-heading mt-s2 text-xl text-text1">{event.title}</h3>
+              <h2 className="serif-heading mt-s2 text-xl text-text1">{event.title}</h2>
               <p className="mt-s2 max-w-2xl text-sm leading-relaxed text-text2">
                 {event.description}
               </p>

@@ -63,9 +63,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${display.variable} ${sans.variable}`}>
       <body className="min-h-screen bg-bg0 font-sans antialiased">
+        <a href="#main" className="skip-link">
+          Skip to main content
+        </a>
         <AmbientGrid />
         <SiteHeader />
-        <main id="main" className="relative">
+        <main id="main" tabIndex={-1} className="relative focus:outline-none">
           {children}
         </main>
         <SiteFooter />

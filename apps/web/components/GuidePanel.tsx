@@ -211,7 +211,7 @@ export function GuidePanel({
               ? `Ask about ${workTitle}…`
               : 'Ask about Leibniz — the texts, the concepts, the life…'
           }
-          className="max-h-40 flex-1 resize-none bg-transparent px-s3 py-s2 text-sm text-text1 placeholder:text-text3 focus:outline-none"
+          className="max-h-40 flex-1 resize-none rounded-sm bg-transparent px-s3 py-s2 text-sm text-text1 placeholder:text-text3"
           disabled={isLoading}
         />
         {isLoading ? (
