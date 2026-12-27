@@ -18,6 +18,7 @@ export default async function CorrespondentsPage() {
     <SectionFrame
       eyebrow="Dossier · Correspondents"
       title="The letter network."
+      headingAs="h1"
       description="Over a thousand letters survive. These are the minds across the table — the people whose objections made the system sharper."
       className="pt-s12"
     >

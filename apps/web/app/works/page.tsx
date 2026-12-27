@@ -37,6 +37,7 @@ export default async function WorksPage() {
     <SectionFrame
       eyebrow="The archive"
       title="Every work, anchored."
+      headingAs="h1"
       description="Filter by status, language, and theme — or search the editorial abstracts. Each work opens as a digital scholarly edition with stable section anchors and a scoped AI guide."
       className="pt-s12"
     >

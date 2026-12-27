@@ -13,7 +13,7 @@
   --text-2: #c9c2b0;
   --text-3: #8e8a80;
   --gold-1: #d4a94a;
-  --gold-2: #8b6a2b;
+  --gold-2: #b58d3e;
   --violet-1: #7c72ff;
   --violet-2: #4d468f;
   --teal-1: #5ea7a2;
@@ -62,6 +62,29 @@
     outline: 2px solid var(--gold-1);
     outline-offset: 3px;
     border-radius: 4px;
+  }
+
+  .skip-link {
+    position: fixed;
+    top: -100px;
+    left: 12px;
+    z-index: 60;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--gold-1);
+    color: #0b0c10;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: var(--shadow-1);
+    transition: top 120ms ease;
+  }
+
+  .skip-link:focus,
+  .skip-link:focus-visible {
+    top: 12px;
+    outline: 2px solid var(--text-1);
+    outline-offset: 3px;
   }
 
   ::-webkit-scrollbar {
@@ -215,9 +238,14 @@
   *,
   *::before,
   *::after {
+    animation-name: none !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .btn-gold:hover {
+    transform: none !important;
   }
 }

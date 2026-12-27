@@ -7,6 +7,7 @@ interface SectionFrameProps {
   description?: ReactNode;
   children: ReactNode;
   align?: 'left' | 'center';
+  headingAs?: 'h1' | 'h2';
   className?: string;
 }
 
@@ -21,13 +22,15 @@ export function SectionFrame({
   description,
   children,
   align = 'left',
+  headingAs = 'h2',
   className = '',
 }: SectionFrameProps) {
+  const Heading = headingAs;
   return (
     <section id={id} className={`mx-auto max-w-archive px-s6 ${className}`}>
       <header className={align === 'center' ? 'text-center' : ''}>
         <p className="label">{eyebrow}</p>
-        <h2 className="serif-heading mt-s3 text-3xl sm:text-4xl">{title}</h2>
+        <Heading className="serif-heading mt-s3 text-3xl sm:text-4xl">{title}</Heading>
         <div
           className={`gold-rule mt-s4 ${align === 'center' ? 'mx-auto w-24' : 'w-24'}`}
         />

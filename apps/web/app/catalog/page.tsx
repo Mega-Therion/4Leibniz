@@ -25,6 +25,7 @@ export default function CatalogPage() {
     <SectionFrame
       eyebrow="Proof-grounded catalog"
       title="Every claim, checked."
+      headingAs="h1"
       description={`This page surfaces the formal-claims catalog produced by the 4Leibniz proof engine at commit ${catalog.source.commit.slice(0, 12)} — read-only, never re-derived here. A claim is labeled formally verified only when the pinned Lean toolchain proved it. Everything else keeps its honest status: conditional on recorded assumptions, or an open problem.`}
       className="pt-s12"
     >

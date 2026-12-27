@@ -18,6 +18,7 @@ export default async function TimelinePage() {
     <SectionFrame
       eyebrow="Dossier · Timeline"
       title="Seventy years, one rail."
+      headingAs="h1"
       description="Life, works, science, diplomacy, and legacy — the editorial spine of the archive."
       className="pt-s12"
     >

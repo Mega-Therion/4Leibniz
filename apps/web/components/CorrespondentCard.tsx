@@ -17,7 +17,7 @@ export function CorrespondentCard({ correspondent }: { correspondent: Correspond
         {initials}
       </div>
       <div>
-        <h3 className="serif-heading text-xl text-text1">{correspondent.name}</h3>
+        <h2 className="serif-heading text-xl text-text1">{correspondent.name}</h2>
         <p className="mt-1 font-mono text-xs text-text3">
           {correspondent.dates} · {correspondent.relation}
         </p>

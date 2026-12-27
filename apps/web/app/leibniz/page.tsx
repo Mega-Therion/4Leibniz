@@ -25,6 +25,7 @@ export default async function LeibnizPage() {
       <SectionFrame
         eyebrow="The dossier"
         title="Leibniz, in layers."
+        headingAs="h1"
         description="The dossier is the archive's editorial background: biography, timeline, concepts, correspondents, and themes — curated, structured, and clearly labeled so the guide never passes it off as Leibniz's own words."
         className="pt-s12"
       >

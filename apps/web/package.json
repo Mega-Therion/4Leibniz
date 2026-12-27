@@ -15,7 +15,8 @@
     "ingest": "tsx scripts/ingest.ts",
     "seed:dossier": "tsx scripts/seed-dossier.ts",
     "test:contract": "tsx tests/formal-claims-contract.ts",
-    "test:chat": "tsx tests/chat-message-metadata.ts"
+    "test:chat": "tsx tests/chat-message-metadata.ts",
+    "test:a11y": "tsx tests/accessibility-regression.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "4.0.89",
