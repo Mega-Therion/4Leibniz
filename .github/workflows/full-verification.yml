@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   lean-and-catalog:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +44,7 @@ jobs:
             proof-receipt.json
           if-no-files-found: warn
   python-and-machine:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +72,7 @@ jobs:
           python3 -m pip install pip-audit
           pip-audit -r <(pip freeze) --skip-editable || echo 'Dependency findings reported; currently nonblocking'
   web:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 30
     defaults:
       run:
@@ -88,7 +88,7 @@ jobs:
       - run: npm run lint
       - run: npm run build
   vkernel:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +109,7 @@ jobs:
           path: proof-record.unsigned.json
           if-no-files-found: warn
   independent-kernel:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

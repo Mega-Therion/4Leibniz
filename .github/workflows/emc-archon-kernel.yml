@@ -36,7 +36,7 @@ concurrency:
 jobs:
   archon-kernel:
     name: Archon Kernel — fmt, clippy, tests, release
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 30
     env:
       CARGO_TERM_COLOR: always
