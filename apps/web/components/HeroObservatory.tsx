@@ -1,5 +1,11 @@
 import Link from 'next/link';
-import { OrbitalLines } from '@/components/OrbitalLines';
+import { HeroFormalPlate, SealPlaceholder } from '@/components/HeroFormalPlate';
+import { catalog, getClaim, listClaims } from '@/lib/formal-claims';
+import { catalogStats } from '@/lib/formal-claims/presentation';
+
+const PRIMARY_CLAIM_ID = 'Leibniz.Holonomia.wilson_loop_gauge_invariant';
+const VIS_VIVA_CLAIM_ID = 'Leibniz.VisViva.chiral_dominance_eq_floor_iff';
+const CONDITIONAL_CLAIM_ID = 'Leibniz.SpatiumRelativum.exponential_map_exists';
 
 export function HeroObservatory({
   workCount,
@@ -8,56 +14,77 @@ export function HeroObservatory({
   workCount: number;
   sectionCount: number;
 }) {
+  const claims = listClaims();
+  const stats = catalogStats(claims);
+  const primaryClaim = getClaim(PRIMARY_CLAIM_ID) ?? claims[0];
+  const visVivaClaim = getClaim(VIS_VIVA_CLAIM_ID) ?? claims[0];
+  const conditionalClaim =
+    getClaim(CONDITIONAL_CLAIM_ID) ??
+    claims.find((c) => c.status === 'conditional') ??
+    claims[0];
+
   return (
-    <section className="relative overflow-hidden pt-s16 pb-s12 sm:pt-s16">
-      {/* orbital instrument */}
-      <div className="pointer-events-none absolute -right-40 top-8 hidden h-[640px] w-[640px] opacity-70 lg:block">
-        <OrbitalLines />
-      </div>
+    <section className="hero03-section" aria-label="4Leibniz formal archive showcase">
+      <div className="hero03-container">
+        <div className="hero03-grid">
+          {/* Left column: calm editorial authority */}
+          <div className="hero03-copy">
+            <p className="hero03-eyebrow">
+              <SealPlaceholder />
+              <span>4Leibniz · Formal Archive · {catalog.source.commit.slice(0, 8)}</span>
+            </p>
 
-      <div className="mx-auto max-w-archive px-s6">
-        <p className="label animate-rise-in">A scholarly instrument · est. MMXXVI</p>
+            <h1 className="serif-heading hero03-title">
+              A living archive of{' '}
+              <span className="hero03-gold-italic">Leibniz</span>, proved in Lean.
+            </h1>
 
-        <h1 className="serif-heading mt-s6 max-w-3xl animate-rise-in text-5xl sm:text-6xl lg:text-7xl">
-          A living archive of{' '}
-          <span className="text-gold1 italic">Leibniz</span>.
-        </h1>
+            <p className="hero03-lead">
+              Transcribed editions, a source-grounded reading guide, and a Lean 4
+              formal kernel — every theorem tied to its proof, every recorded
+              assumption named.
+            </p>
 
-        <p className="mt-s6 max-w-2xl animate-rise-in text-lg leading-relaxed text-text2">
-          Transcribed. Translated. Searchable. Guided.{' '}
-          <span className="text-text1">
-            Read Leibniz with sources, context, and an AI guide grounded in the
-            texts themselves — never in invention.
-          </span>
-        </p>
+            <div className="hero03-actions">
+              <Link href="/works" className="btn-gold">
+                Enter the archive
+              </Link>
+              <Link href="/catalog" className="btn-ghost">
+                Inspect formal proofs
+              </Link>
+              <Link href="/guide" className="hero03-text-link">
+                Ask the guide <span aria-hidden="true">→</span>
+              </Link>
+            </div>
 
-        <div className="mt-s8 flex flex-wrap items-center gap-s4">
-          <Link href="/works" className="btn-gold">
-            Enter the archive
-          </Link>
-          <Link href="/guide" className="btn-ghost">
-            Ask the guide <span aria-hidden="true">→</span>
-          </Link>
+            <dl className="hero03-stats" aria-label="Archive and formal catalog counts">
+              <div>
+                <dt className="label">Archive works</dt>
+                <dd className="serif-heading hero03-stat-val">{workCount}</dd>
+              </div>
+              <div>
+                <dt className="label">Anchored sections</dt>
+                <dd className="serif-heading hero03-stat-val">{sectionCount}</dd>
+              </div>
+              <div>
+                <dt className="label">Lean verified</dt>
+                <dd className="serif-heading hero03-stat-val">{stats.proved}</dd>
+              </div>
+              <div>
+                <dt className="label">Conditional</dt>
+                <dd className="serif-heading hero03-stat-val">{stats.conditional}</dd>
+              </div>
+            </dl>
+          </div>
+
+          {/* Right column: formal identity as art (equation + geometry plate) */}
+          <HeroFormalPlate
+            primaryClaim={primaryClaim}
+            visVivaClaim={visVivaClaim}
+            conditionalClaim={conditionalClaim}
+            catalogCommit={catalog.source.commit}
+          />
         </div>
-
-        <dl className="mt-s12 flex flex-wrap gap-x-s12 gap-y-s4">
-          <div>
-            <dt className="label">Works in the archive</dt>
-            <dd className="serif-heading mt-1 text-3xl text-text1">{workCount}</dd>
-          </div>
-          <div>
-            <dt className="label">Anchored sections</dt>
-            <dd className="serif-heading mt-1 text-3xl text-text1">{sectionCount}</dd>
-          </div>
-          <div>
-            <dt className="label">Evidence modes</dt>
-            <dd className="serif-heading mt-1 text-3xl text-text1">4</dd>
-          </div>
-          <div>
-            <dt className="label">Dossier layers</dt>
-            <dd className="serif-heading mt-1 text-3xl text-text1">5</dd>
-          </div>
-        </dl>
       </div>
     </section>
   );
