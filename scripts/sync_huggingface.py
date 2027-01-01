@@ -28,6 +28,11 @@ def get_token():
 def generate_hf_readme():
     return """---
 license: mit
+configs:
+  - config_name: adjudications
+    data_files:
+      - split: train
+        path: adjudications.jsonl
 pretty_name: "4Leibniz: Formal Relational Information Geometry & Automated Verification"
 tags:
   - lean4
@@ -57,7 +62,7 @@ This dataset contains machine-checked Lean 4 formalizations, relational informat
 - **Research Atlas**: [https://res-nova-atlas.vercel.app](https://res-nova-atlas.vercel.app)
 - **Author**: R.W. Yett ([ORCID: 0009-0001-1303-7190](https://orcid.org/0009-0001-1303-7190))
 - **LinkedIn**: [R.W. Yett](https://www.linkedin.com/in/r-w-yett/)
-- **X (Twitter)**: [@_ChyRho_](https://x.com/_chyrho_)
+- **X (Twitter)**: [@\\_ChyRho\\_](https://x.com/_chyrho_)
 
 ---
 
